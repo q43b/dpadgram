@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 // Direct mode's Backend (2.0 step 4): the same questions the screens ask our server, answered by TDLib
 // on the phone, in the same models (built from the same JSON by TdlibJson). Like ApiClient, every call
 // blocks until it has an answer, so screens call it from background threads; failures are IOExceptions.
-// What isn't built yet says so (step 5: media; step 6: stickers).
+// Stickers are still pictures here (no animation on the phone yet).
 class TdlibBackend : Backend {
     override val hasServer get() = true
 
@@ -147,14 +147,19 @@ class TdlibBackend : Backend {
         return sendAndWait(TdApi.ForwardMessages(toChatId, null, fromChatId, longArrayOf(TdlibJson.tdId(messageId)), null, false, false))
     }
 
-    private fun sendAndWait(function: TdApi.Function<*>): Long {
+    // onUploading: with the temporary message, on TDLib's thread (where a file's progress watch is set up
+    // before TDLib can report any)
+    private fun sendAndWait(function: TdApi.Function<*>, onUploading: ((TdApi.Message) -> Unit)? = null): Long {
         val started = CountDownLatch(1)
         var sent: TdlibLive.Sent? = null
         var refused: String? = null
         // The waiting slot is made on TDLib's thread, before it can report the real message
         Tdlib.sendRaw(function) { r ->
             when (r) {
-                is TdApi.Message -> sent = TdlibLive.Sent().also { TdlibLive.sending[r.id] = it }
+                is TdApi.Message -> {
+                    sent = TdlibLive.Sent().also { TdlibLive.sending[r.id] = it }
+                    onUploading?.invoke(r)
+                }
                 // Forwarding answers with a list (of one, here)
                 is TdApi.Messages -> r.messages.firstOrNull()?.let { m -> sent = TdlibLive.Sent().also { TdlibLive.sending[m.id] = it } }
                 is TdApi.Error -> refused = r.message
@@ -283,22 +288,197 @@ class TdlibBackend : Backend {
         return done.local?.path?.takeIf { done.local.isDownloadingCompleted }?.let { File(it).readBytes() }
     }
 
-    // ---- not in Direct mode yet ----
-    override fun download(kind: Download.Kind, chatId: Long, messageId: Long): Download = notYet("download media")
-    override fun sendVoice(chatId: Long, topicId: Long?, audio: ByteArray, seconds: Int, replyToId: Long?): Long = notYet("send voice messages")
-    override fun sendPhoto(chatId: Long, topicId: Long?, photo: ByteArray, mimeType: String, caption: String, replyToId: Long?): Long = notYet("send photos")
-    override fun getStickerPacks(): List<StickerPack> = notYet("show sticker packs")
-    override fun getStickerPack(pack: String): List<StickerInfo> = notYet("show sticker packs")
-    override fun getStickerPackOf(stickerId: Long, chatId: Long, messageId: Long): Pair<PackInfo, List<StickerInfo>> = notYet("show sticker packs")
-    override fun faveSticker(stickerId: Long, unfave: Boolean) = notYet("change favourite stickers")
-    override fun localFavorite(stickerId: Long, remove: Boolean) = notYet("keep local favourites")
-    override fun installStickerPack(packId: String) = notYet("add sticker packs")
-    override fun sendSticker(chatId: Long, topicId: Long?, stickerId: Long, replyToId: Long?): Long = notYet("send stickers")
-    override fun getImage(chatId: Long, messageId: Long): ByteArray = notYet("show photos")
-    override fun getFullImage(chatId: Long, messageId: Long): ByteArray = notYet("download photos")
-    override fun sendFile(chatId: Long, topicId: Long?, file: FileSender.Prepared, openFile: () -> InputStream, caption: String, replyToId: Long?, onProgress: (Long, Long) -> Unit, onSent: () -> Unit): Long = notYet("send files")
-    override fun sendVideo(chatId: Long, topicId: Long?, video: VideoSender.Prepared, openVideo: () -> InputStream, caption: String, replyToId: Long?, onProgress: (Long, Long) -> Unit, onSent: () -> Unit): Long = notYet("send videos")
-    override fun getSticker(id: Long, size: Int, chatId: Long?, messageId: Long?, animated: Boolean): ByteArray? = null
-    override fun getVoice(chatId: Long, messageId: Long): ByteArray = notYet("play voice messages")
-    override fun getThumb(chatId: Long, messageId: Long, size: Int): ByteArray? = null
+    // ---- media (routes/media.py; TdlibMedia) ----
+
+    // A photo fitted to the phone's screen, from the smallest of Telegram's sizes that still fills it
+    override fun getImage(chatId: Long, messageId: Long): ByteArray {
+        val size = TdlibMedia.screenSize(TdlibMedia.photoOf(message(chatId, messageId)))
+        return TdlibMedia.fitJpeg(TdlibMedia.bytes(size.photo), 480, 854)
+    }
+
+    // The biggest size Telegram keeps, unchanged, for saving on the phone
+    override fun getFullImage(chatId: Long, messageId: Long): ByteArray {
+        val photo = TdlibMedia.photoOf(message(chatId, messageId))
+        return TdlibMedia.bytes(photo.sizes.maxBy { it.width.toLong() * it.height }.photo)
+    }
+
+    // The OGG/Opus file as Telegram keeps it
+    override fun getVoice(chatId: Long, messageId: Long): ByteArray =
+        TdlibMedia.bytes(TdlibMedia.voiceOf(message(chatId, messageId)))
+
+    // A video, round video or GIF (VIDEO), or a file sent as a document (FILE), whole
+    override fun download(kind: Download.Kind, chatId: Long, messageId: Long): Download {
+        val m = message(chatId, messageId)
+        return TdlibDownload(if (kind == Download.Kind.VIDEO) TdlibMedia.videoOf(m) else TdlibMedia.documentOf(m))
+    }
+
+    // A GIF's or video's still picture (Telegram's own preview); null when it has none that is a picture
+    override fun getThumb(chatId: Long, messageId: Long, size: Int): ByteArray? {
+        val thumb = TdlibMedia.thumbnailOf(message(chatId, messageId)) ?: return null
+        if (thumb.format !is TdApi.ThumbnailFormatJpeg && thumb.format !is TdApi.ThumbnailFormatPng &&
+            thumb.format !is TdApi.ThumbnailFormatWebp) return null
+        return TdlibMedia.fitJpeg(TdlibMedia.bytes(thumb.file), size, size)
+    }
+
+    private fun caption(text: String) = TdApi.FormattedText(text, emptyArray())
+
+    private fun replyTo(replyToId: Long?) = replyToId?.let { TdApi.InputMessageReplyToMessage(TdlibJson.tdId(it), null, 0, "") }
+
+    // Progress of the file inside the message being sent; onSent once it is all with Telegram
+    private fun watchUpload(onProgress: (Long, Long) -> Unit, onSent: () -> Unit): (TdApi.Message) -> Unit = { temp ->
+        TdlibMedia.uploadOf(temp.content)?.let { file ->
+            var told = false
+            TdlibMedia.watchers[file.id] = { f ->
+                onProgress(f.remote.uploadedSize, TdlibMedia.size(f))
+                if (f.remote.isUploadingCompleted && !told) {
+                    told = true
+                    TdlibMedia.watchers.remove(f.id)
+                    onSent()
+                }
+            }
+        }
+    }
+
+    override fun sendPhoto(chatId: Long, topicId: Long?, photo: ByteArray, mimeType: String, caption: String, replyToId: Long?): Long {
+        chat(chatId)
+        val ext = when (mimeType) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+        val temp = TdlibMedia.tempFile("photo.$ext").apply { writeBytes(photo) }
+        try {
+            val (w, h) = TdlibMedia.pictureSize(temp)
+            val input = TdApi.InputPhoto(TdApi.InputFileLocal(temp.path), null, null, IntArray(0), w, h)
+            return sendAndWait(TdApi.SendMessage(chatId, topicOf(topicId), replyTo(replyToId), null, null,
+                TdApi.InputMessagePhoto(input, caption(caption), false, null, false)))
+        } finally {
+            TdlibMedia.drop(temp)
+        }
+    }
+
+    override fun sendVoice(chatId: Long, topicId: Long?, audio: ByteArray, seconds: Int, replyToId: Long?): Long {
+        chat(chatId)
+        val temp = TdlibMedia.tempFile("voice.ogg").apply { writeBytes(audio) }
+        try {
+            val input = TdApi.InputVoiceNote(TdApi.InputFileLocal(temp.path), seconds, ByteArray(0))
+            return sendAndWait(TdApi.SendMessage(chatId, topicOf(topicId), replyTo(replyToId), null, null,
+                TdApi.InputMessageVoiceNote(input, caption(""), null)))
+        } finally {
+            TdlibMedia.drop(temp)
+        }
+    }
+
+    // Stays a document whatever its type, as with the server's force_document
+    override fun sendFile(chatId: Long, topicId: Long?, file: FileSender.Prepared, openFile: () -> InputStream, caption: String, replyToId: Long?, onProgress: (Long, Long) -> Unit, onSent: () -> Unit): Long {
+        chat(chatId)
+        val temp = TdlibMedia.copyTo(openFile(), TdlibMedia.tempFile(file.name))
+        try {
+            val input = TdApi.InputDocument(TdApi.InputFileLocal(temp.path), null, true)
+            return sendAndWait(TdApi.SendMessage(chatId, topicOf(topicId), replyTo(replyToId), null, null,
+                TdApi.InputMessageDocument(input, caption(caption))), watchUpload(onProgress, onSent))
+        } finally {
+            TdlibMedia.drop(temp)
+        }
+    }
+
+    // With what the phone read from it (length, size, the first frame as preview), as for the server
+    override fun sendVideo(chatId: Long, topicId: Long?, video: VideoSender.Prepared, openVideo: () -> InputStream, caption: String, replyToId: Long?, onProgress: (Long, Long) -> Unit, onSent: () -> Unit): Long {
+        chat(chatId)
+        val temp = TdlibMedia.copyTo(openVideo(), TdlibMedia.tempFile("video.mp4"))
+        val thumbFile = if (video.thumb.isEmpty()) null else File(temp.parentFile, "preview.jpg").apply { writeBytes(video.thumb) }
+        try {
+            val thumb = thumbFile?.let {
+                val (w, h) = TdlibMedia.pictureSize(it)
+                TdApi.InputThumbnail(TdApi.InputFileLocal(it.path), w, h)
+            }
+            val input = TdApi.InputVideo(TdApi.InputFileLocal(temp.path), thumb, null, 0, IntArray(0),
+                video.seconds, video.width, video.height, true)
+            return sendAndWait(TdApi.SendMessage(chatId, topicOf(topicId), replyTo(replyToId), null, null,
+                TdApi.InputMessageVideo(input, caption(caption), false, null, false)), watchUpload(onProgress, onSent))
+        } finally {
+            thumbFile?.delete()
+            TdlibMedia.drop(temp)
+        }
+    }
+
+    // ---- stickers (routes/stickers.py; TdlibStickers) ----
+
+    // A sticker seen before, else from its message, else (no message) a custom emoji by its id
+    private fun sticker(id: Long, chatId: Long?, messageId: Long?): TdApi.Sticker? {
+        TdlibStickers.known[id]?.let { return it }
+        if (chatId != null && messageId != null) {
+            (runCatching { message(chatId, messageId) }.getOrNull()?.content as? TdApi.MessageSticker)
+                ?.let { return TdlibStickers.remember(it.sticker) }
+        }
+        val emoji = runCatching { call(TdApi.GetCustomEmojiStickers(longArrayOf(id))) as TdApi.Stickers }.getOrNull()
+        return emoji?.stickers?.firstOrNull()?.let(TdlibStickers::remember)
+    }
+
+    private fun stickerList(stickers: Array<TdApi.Sticker>): List<StickerInfo> =
+        stickers.map { StickerInfo.fromJson(TdlibStickers.json(it)) }
+
+    // A still picture (animated = true asks for a moving one, which Direct mode doesn't make yet:
+    // the still comes back, as from a server without the Animated stickers module)
+    override fun getSticker(id: Long, size: Int, chatId: Long?, messageId: Long?, animated: Boolean): ByteArray? =
+        sticker(id, chatId, messageId)?.let { TdlibStickers.still(it, size.coerceIn(32, 512)) }
+
+    override fun getStickerPacks(): List<StickerPack> {
+        val sets = call(TdApi.GetInstalledStickerSets(TdApi.StickerTypeRegular())) as TdApi.StickerSets
+        return sets.sets.map { StickerPack(it.id.toString(), it.title, it.size) }
+    }
+
+    // "recent", "faved", "local" (local favourites) or a pack's id
+    override fun getStickerPack(pack: String): List<StickerInfo> = when (pack) {
+        "recent" -> stickerList((call(TdApi.GetRecentStickers(false)) as TdApi.Stickers).stickers)
+        "faved" -> stickerList((call(TdApi.GetFavoriteStickers()) as TdApi.Stickers).stickers)
+        "local" -> localFavorites()
+        else -> stickerList((call(TdApi.GetStickerSet(pack.toLongOrNull() ?: throw IOException("No such pack"))) as TdApi.StickerSet).stickers)
+    }
+
+    // Each pack asked once; stickers whose pack is gone drop out
+    private fun localFavorites(): List<StickerInfo> {
+        val settings = Tdlib.currentSettings ?: return emptyList()
+        val list = TdlibStickers.localList(settings)
+        val packs = list.map { it.second }.distinct().associateWith { setId ->
+            runCatching { (call(TdApi.GetStickerSet(setId)) as TdApi.StickerSet).stickers }.getOrNull()
+        }
+        return list.mapNotNull { (id, setId) -> packs[setId]?.firstOrNull { it.id == id } }
+            .map { StickerInfo.fromJson(TdlibStickers.json(it)) }
+    }
+
+    override fun getStickerPackOf(stickerId: Long, chatId: Long, messageId: Long): Pair<PackInfo, List<StickerInfo>> {
+        val s = sticker(stickerId, chatId, messageId) ?: throw IOException("Unknown sticker")
+        if (s.setId == 0L) throw IOException("This sticker isn't in a pack")
+        val set = call(TdApi.GetStickerSet(s.setId)) as TdApi.StickerSet
+        return PackInfo(set.id.toString(), set.title, set.isInstalled && !set.isArchived) to stickerList(set.stickers)
+    }
+
+    // Telegram's Favorites (5 without Premium; Telegram decides)
+    override fun faveSticker(stickerId: Long, unfave: Boolean) {
+        val s = sticker(stickerId, null, null) ?: throw IOException("Unknown sticker")
+        val file = TdApi.InputFileId(s.sticker.id)
+        call(if (unfave) TdApi.RemoveFavoriteSticker(file) else TdApi.AddFavoriteSticker(file))
+    }
+
+    override fun localFavorite(stickerId: Long, remove: Boolean) {
+        val settings = Tdlib.currentSettings ?: throw IOException("Direct mode isn't connected")
+        val list = TdlibStickers.localList(settings).filter { it.first != stickerId }
+        if (remove) {
+            TdlibStickers.saveLocal(settings, list)
+            return
+        }
+        val s = sticker(stickerId, null, null) ?: throw IOException("Unknown sticker")
+        if (s.setId == 0L) TdlibStickers.noPack()
+        TdlibStickers.saveLocal(settings, listOf(s.id to s.setId) + list)
+    }
+
+    override fun installStickerPack(packId: String) {
+        call(TdApi.ChangeStickerSet(packId.toLongOrNull() ?: throw IOException("No such pack"), true, false))
+    }
+
+    // Stickers the app has seen (in a chat or a pack), as with the server
+    override fun sendSticker(chatId: Long, topicId: Long?, stickerId: Long, replyToId: Long?): Long {
+        chat(chatId)
+        val s = sticker(stickerId, null, null) ?: throw IOException("Unknown sticker: open its pack again")
+        val input = TdApi.InputSticker(TdApi.InputFileId(s.sticker.id), null, s.width, s.height)
+        return sendAndWait(TdApi.SendMessage(chatId, topicOf(topicId), replyTo(replyToId), null, null,
+            TdApi.InputMessageSticker(input, s.emoji)))
+    }
 }

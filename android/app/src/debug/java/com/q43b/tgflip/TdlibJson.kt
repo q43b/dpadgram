@@ -178,7 +178,8 @@ object TdlibJson {
             else -> "static"
         })
 
-    fun stickerOf(m: TdApi.Message): JSONObject? = (m.content as? TdApi.MessageSticker)?.sticker?.let(::stickerJson)
+    // Remembered (TdlibStickers), so its picture and sending find it by id later
+    fun stickerOf(m: TdApi.Message): JSONObject? = (m.content as? TdApi.MessageSticker)?.sticker?.let(TdlibStickers::json)
 
     fun pollOf(m: TdApi.Message): JSONObject? {
         val p = (m.content as? TdApi.MessagePoll)?.poll ?: return null

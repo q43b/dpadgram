@@ -62,6 +62,8 @@ object TdlibLive {
             is TdApi.UpdateOption -> if (update.name == "my_id") {
                 (update.value as? TdApi.OptionValueInteger)?.let { TdlibJson.myId = it.value }
             }
+            // Download and upload progress, for whoever waits on that file (TdlibMedia)
+            is TdApi.UpdateFile -> TdlibMedia.watchers[update.file.id]?.invoke(update.file)
             is TdApi.UpdateUser -> TdlibJson.users[update.user.id] = update.user
             is TdApi.UpdateSupergroup -> TdlibJson.supergroups[update.supergroup.id] = update.supergroup
             is TdApi.UpdateNewChat -> {

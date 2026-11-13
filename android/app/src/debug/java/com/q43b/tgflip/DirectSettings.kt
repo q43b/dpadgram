@@ -76,6 +76,11 @@ class DirectSettings(private val context: Context, val profileId: String) {
         get() = prefs.getString("me", "").orEmpty()
         set(value) = prefs.edit().putString("me", value).apply()
 
+    // The local favourite stickers, as JSON (TdlibStickers)
+    var localStickers: String
+        get() = prefs.getString("local_stickers", "[]").orEmpty()
+        set(value) = prefs.edit().putString("local_stickers", value).apply()
+
     val databaseDir get() = File(context.noBackupFilesDir, "tdlib_$profileId/db")
 
     private val phoneFilesDir get() = File(context.noBackupFilesDir, "tdlib_$profileId/files")

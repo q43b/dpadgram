@@ -52,6 +52,12 @@ object Tdlib {
 
     val running get() = client != null
 
+    // Where TDLib keeps its files for the running account (SD card or phone)
+    val filesDir: File? get() = settings?.filesDir
+
+    // The running account's settings (its local favourite stickers live there)
+    val currentSettings: DirectSettings? get() = settings
+
     fun isFor(id: String) = client != null && profileId == id
 
     // Starts TDLib for this account (no-op when it already runs for it); another account's client is closed first
