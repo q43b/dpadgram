@@ -129,11 +129,13 @@ class Theme(
 }
 
 // The theme in use, and the UI size. The built-in themes live in assets/themes/<id>/: Slate, the
-// default since 2.0 (neutral, the phone's own font), and Pixel (the default before); installed themes
+// default since 2.0 (neutral, the phone's own font), Pixel (the default before), and since 2.0 also the
+// themes that were only on servers before (Classic, Terminal, Sketchbook; owner: all themes so far come
+// with the app). Installed themes
 // (ThemeInstaller: from a file, or from a server's themes_host module) in filesDir/themes/<id>/, the
 // same folder format. A theme never chosen, or a chosen one that's gone or broken, is Slate.
 object Themes {
-    private val BUILT_INS = listOf("slate", "pixel")  // the first is the default, and every theme's base
+    private val BUILT_INS = listOf("slate", "pixel", "classic", "terminal", "sketchbook")  // the first is the default, and every theme's base
     private const val KEY_THEME = "theme_id"
     private const val KEY_UI_SIZE = "ui_size"
     val UI_SIZES = listOf(50, 60, 70, 80, 90, 100, 115, 130)  // percent (50-70 since 2.0); Custom… takes any in UI_SIZE_RANGE
@@ -157,6 +159,8 @@ object Themes {
         builtIns ?: run {
             val app = context.applicationContext
             val default = loadBuiltIn(app, BUILT_INS.first(), base = null)
+            // Copies installed earlier from a server are no longer needed: the app has them now
+            BUILT_INS.forEach { File(folder(app), it).deleteRecursively() }
             listOf(default) + BUILT_INS.drop(1).map { loadBuiltIn(app, it, base = default) }
         }.also { builtIns = it }
     }

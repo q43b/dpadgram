@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">TG Flip</string>
+    <string name="theme_server_all_built_in">This server\'s themes already come with the app: Settings &gt; Appearance &gt; Theme</string>
     <string name="settings_screen_title">Settings</string>
     <string name="tab_chats">Chats</string>
     <string name="tab_settings">Settings</string>

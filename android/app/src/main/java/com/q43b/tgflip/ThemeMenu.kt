@@ -91,14 +91,20 @@ object ThemeMenu {
         val settings = ServerSettings(activity)
         val api = ApiClient(settings.getAddress(), settings.getToken().orEmpty())
         activity.lifecycleScope.launch {
-            val themes = try {
+            val offered = try {
                 withContext(Dispatchers.IO) { api.getThemes() }
             } catch (e: IOException) {
                 Toast.makeText(activity, R.string.theme_server_failed, Toast.LENGTH_LONG).show()
                 return@launch
             }
-            if (themes.isEmpty()) {
+            if (offered.isEmpty()) {
                 Toast.makeText(activity, R.string.theme_server_none, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            // The ones the app has built in (all of them, for the themes_host module 1.0.0) aren't offered
+            val themes = offered.filter { !Themes.isBuiltInId(activity, it.id) }
+            if (themes.isEmpty()) {
+                Toast.makeText(activity, R.string.theme_server_all_built_in, Toast.LENGTH_LONG).show()
                 return@launch
             }
             val installed = Themes.all(activity).associateBy { it.id }
