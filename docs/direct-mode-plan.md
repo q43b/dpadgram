@@ -162,6 +162,10 @@ reflection and is null in release builds, where everything Direct mode adds hide
   Favorites always) runs `StickerPrefetch` while the app is open, so stickers show at once later. Stickers
   are one cache folder for every account now (`MediaCache.folder("stickers")`: ids are the same in
   every account), so what Server mode fetched serves a Direct account too.
+- **Small gaps closed** (2026-11-27): a forum's unread is the sum of its topics' (Telegram's own forum
+  counter is stale, as the server found); a topic read on another device sends `read` (from
+  `UpdateForumTopic`), which Server mode can't; a GIF whose preview is a video gets that video's first frame
+  (or the GIF's own, up to 10 MB) as its still picture.
 - **Incoming calls and Under the hood** (2026-11-27): `UpdateCall` becomes `call_ringing`/`call_ended`
   like the server's, so the call alert shows; Under the hood on a Direct account says there is no server
   and shows only the phone's own tools.

@@ -2,6 +2,7 @@ package com.q43b.tgflip
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import org.drinkless.tdlib.TdApi
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -70,6 +71,26 @@ object TdlibMedia {
     }
 
     // ---- pictures, as routes/media.py makes them ----
+
+    // A video's first frame as JPEG (for a GIF whose preview is a video); TDLib's copy is deleted after
+    fun firstFrame(file: TdApi.File): ByteArray? {
+        val path = fetch(file).path
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(path)
+            val frame = retriever.getFrameAtTime(0) ?: return null
+            ByteArrayOutputStream().use { out ->
+                frame.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                frame.recycle()
+                out.toByteArray()
+            }
+        } catch (e: RuntimeException) {
+            null  // not a video this phone can read
+        } finally {
+            retriever.release()
+            forget(file)
+        }
+    }
 
     // The smallest of Telegram's sizes that still fills the phone's screen (else the biggest)
     fun screenSize(photo: TdApi.Photo): TdApi.PhotoSize {

@@ -335,7 +335,8 @@ class ChatActivity : AppCompatActivity() {
     // F2: Media and Stickers are placeholders for version 2; Quick phrases works
     private fun showSoftKeyMenu() {
         // On a sticker's media row the menu starts with its pack
-        val sticker = focusedRef()?.takeIf { it.media }?.let { messages[it.messageIndex] }?.takeIf { it.sticker != null }
+        val sticker = focusedRef()?.let { messages[it.messageIndex] }?.takeIf { it.sticker != null }
+            ?.takeIf { ref -> focusedRef()?.media == true || besidePicture(ref) }
         val items = listOfNotNull(sticker?.let { R.string.action_view_pack }) +
             listOf(R.string.quick_phrases, R.string.menu_stickers, R.string.menu_media, R.string.menu_record_voice) +
             listOfNotNull(R.string.menu_pinned.takeIf { pinnedMessages.isNotEmpty() })
@@ -799,6 +800,14 @@ class ChatActivity : AppCompatActivity() {
         m.call == null && m.service == null && (m.image != null || m.video != null || m.round != null || m.voice != null ||
             m.file != null || m.sticker != null || m.gif != null || m.poll != null)
 
+    // A sticker or GIF with its picture shown is one row: everything about the message (reply quote,
+    // time, sender, caption, the media line, reactions) to the left of the picture, so it takes no more
+    // room than the picture. Without pictures (data saver) it has a media row like other media.
+    private fun besidePicture(m: Message) =
+        (m.sticker != null || m.gif != null) && m.call == null && m.service == null && StickerSetting.showsPictures(this)
+
+    private fun hasMediaRow(m: Message) = hasMedia(m) && !besidePicture(m)
+
     // The position of a message's own row (its media row, if it has one, follows it)
     private fun positionOf(messageIndex: Int) = refs.indexOfFirst { it.messageIndex == messageIndex && !it.media }
 
@@ -819,9 +828,10 @@ class ChatActivity : AppCompatActivity() {
         val sticker = message.sticker
         val pictures = StickerSetting.showsPictures(this)
         // A GIF: its still picture, and while its message has the focus the GIF itself, playing
-        val gif = message.gif.takeIf { ref.media && pictures }
+        val withPicture = ref.media || besidePicture(message)
+        val gif = message.gif.takeIf { withPicture && pictures }
         val picture = when {
-            !ref.media || !pictures -> null
+            !withPicture || !pictures -> null
             sticker != null -> stickers.drawable(sticker.id, chatId, message.id, sticker.kind)
             gif != null -> gifs.thumb(chatId, message.id)
             else -> null
@@ -944,9 +954,16 @@ class ChatActivity : AppCompatActivity() {
         }
     }
 
+    // Messages newer than the loaded page are kept: they were sent or came live while it was loading.
+    // (Coming back from the sticker picker reloads the chat while the sticker is being sent: the page,
+    // asked for before the send, used to arrive after it and drop the sticker until the chat was reopened.)
     private fun showMessages(loaded: List<Message>, keepId: Long? = null) {
+        val newest = loaded.maxOfOrNull { it.id }
+        val arrived = if (newest == null) emptyList() else messages.filter { it.id > newest }
         messages.clear()
         messages.addAll(loaded)
+        messages.addAll(arrived)
+        if (arrived.isNotEmpty()) saveMessages()
         // A full page means the chat may go further back
         hasOlder = loaded.size >= messageLimit
         refreshRows()
@@ -1107,7 +1124,7 @@ class ChatActivity : AppCompatActivity() {
         messages.add(message)
         rows.add(formatMessage(message))
         refs.add(RowRef(messages.size - 1, false))
-        if (hasMedia(message)) {
+        if (hasMediaRow(message)) {
             rows.add(mediaLine(message))
             refs.add(RowRef(messages.size - 1, true))
         }
@@ -1154,7 +1171,7 @@ class ChatActivity : AppCompatActivity() {
         messages.forEachIndexed { i, m ->
             rows.add(formatMessage(m))
             refs.add(RowRef(i, false))
-            if (hasMedia(m)) {
+            if (hasMediaRow(m)) {
                 rows.add(mediaLine(m))
                 refs.add(RowRef(i, true))
             }
@@ -1441,12 +1458,25 @@ class ChatActivity : AppCompatActivity() {
         }
         line.append(text)
         addCustomEmoji(line, message)
+        // Beside the picture: the media line under the caption (or under the header), in the media color
+        if (besidePicture(message)) {
+            if (text.isEmpty()) trimEnd(line)
+            line.append("\n")
+            val start = line.length
+            line.append(mediaLine(message))
+            line.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).media), start, line.length, 0)
+        }
         val replyToId = message.replyToId
         val body = if (replyToId == null) line else {
             val quoted = messages.find { it.id == replyToId }?.let(::snippet) ?: "…"
             SpannableStringBuilder("↪ $quoted\n").append(line)
         }
         return withReactions(body, message.reactions)
+    }
+
+    // "14:05 Anna: " -> "14:05 Anna:" before a line break
+    private fun trimEnd(line: SpannableStringBuilder) {
+        while (line.isNotEmpty() && line[line.length - 1] == ' ') line.delete(line.length - 1, line.length)
     }
 
     // The media row under a message that has media: "🖼 Photo", "🎬 Video 0:45 · 12 MB", "🎤 Voice message

@@ -28,9 +28,15 @@ object TdlibLive {
     // reply count (channels: all the time); only a change of the reactions is an event, as from the server
     private val reactionsSeen = ConcurrentHashMap<String, String>()
     private val ringing = ConcurrentHashMap.newKeySet<Int>()  // incoming calls ringing now
+    // A forum's unread (the sum of its topics', TdlibBackend) with when it was counted; forgotten
+    // when something happens in it
+    val forumUnread = ConcurrentHashMap<Long, Pair<Long, Int>>()
+    private val topicRead = ConcurrentHashMap<String, Long>()  // "chat:topic" -> last read incoming message
 
     fun clear() {
         ringing.clear()
+        forumUnread.clear()
+        topicRead.clear()
         TdlibJson.chats.clear()
         TdlibJson.users.clear()
         TdlibJson.supergroups.clear()
@@ -52,6 +58,7 @@ object TdlibLive {
     }
 
     private fun messageEvent(m: TdApi.Message) {
+        forumUnread.remove(m.chatId)
         val json = TdlibJson.messageJson(m).put("type", "message").put("chat_id", m.chatId)
             .put("topic_id", TdlibJson.topicOf(m) ?: JSONObject.NULL)
         broadcast(json)
@@ -89,6 +96,7 @@ object TdlibLive {
                     it.unreadCount = update.unreadCount
                     it.lastReadInboxMessageId = update.lastReadInboxMessageId
                 }
+                forumUnread.remove(update.chatId)
                 // Only a real read (on this phone or another device), not a new message raising the count
                 val before = unread.put(update.chatId, update.unreadCount) ?: 0
                 if (update.unreadCount < before) broadcast(JSONObject().put("type", "read").put("chat_id", update.chatId))
@@ -123,6 +131,16 @@ object TdlibLive {
             // Pinned or unpinned (live.py on_pinned): the app asks for the pinned list again
             is TdApi.UpdateMessageIsPinned -> broadcast(JSONObject().put("type", "pinned").put("chat_id", update.chatId)
                 .put("ids", JSONArray(listOf(TdlibJson.appId(update.messageId)))).put("pinned", update.isPinned))
+            // A topic read (on this phone or another device): the chat list and the topic list ask again,
+            // as after the server's read event. The first time a topic is seen isn't news.
+            is TdApi.UpdateForumTopic -> {
+                val key = "${update.chatId}:${update.forumTopicId}"
+                val before = topicRead.put(key, update.lastReadInboxMessageId)
+                if (before != null && update.lastReadInboxMessageId > before) {
+                    forumUnread.remove(update.chatId)
+                    broadcast(JSONObject().put("type", "read").put("chat_id", update.chatId))
+                }
+            }
             // Someone calling me (live.py on_phone_call): ringing while pending, ended in any other state.
             // TDLib repeats "pending" as the call gets set up, so each call rings once.
             is TdApi.UpdateCall -> {

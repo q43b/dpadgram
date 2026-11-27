@@ -88,14 +88,32 @@ class TdlibBackend : Backend {
             }
             ids = (call(TdApi.GetChats(TdApi.ChatListMain(), limit)) as TdApi.Chats).chatIds
         }
-        return ids.map { Chat.fromJson(TdlibJson.chatJson(chat(it))) }
+        return ids.map { Chat.fromJson(chatJson(chat(it))) }
+    }
+
+    // A forum's own unread count is stale in Telegram (it doesn't go down as topics are read one by
+    // one), so, as the server does, a forum's unread is the sum of its topics', remembered for 60 s or
+    // until something happens there (TdlibLive forgets it)
+    private fun chatJson(c: TdApi.Chat): JSONObject {
+        val json = TdlibJson.chatJson(c)
+        if (TdlibJson.isForum(c)) forumUnread(c.id)?.let { json.put("unread", it) }
+        return json
+    }
+
+    private fun forumUnread(chatId: Long): Int? {
+        TdlibLive.forumUnread[chatId]?.let { (at, count) -> if (System.currentTimeMillis() - at < FORUM_UNREAD_MS) return count }
+        val count = runCatching {
+            (call(TdApi.GetForumTopics(chatId, "", 0, 0, 0, 100)) as TdApi.ForumTopics).topics.sumOf { it.unreadCount }
+        }.getOrNull() ?: return null
+        TdlibLive.forumUnread[chatId] = System.currentTimeMillis() to count
+        return count
     }
 
     // An app folder's chats, newest activity first; unknown ones are left out, like the server's
     override fun getChatsByIds(ids: Collection<Long>): List<Chat> =
         ids.mapNotNull { id -> runCatching { chat(id) }.getOrNull() }
             .sortedByDescending { it.lastMessage?.date ?: 0 }
-            .map { Chat.fromJson(TdlibJson.chatJson(it)) }
+            .map { Chat.fromJson(chatJson(it)) }
 
     // A forum's topics in Telegram's order (pinned first, then by activity); General keeps id 1
     override fun getTopics(chatId: Long, limit: Int): List<Topic> {
@@ -312,12 +330,22 @@ class TdlibBackend : Backend {
         return TdlibDownload(if (kind == Download.Kind.VIDEO) TdlibMedia.videoOf(m) else TdlibMedia.documentOf(m))
     }
 
-    // A GIF's or video's still picture (Telegram's own preview); null when it has none that is a picture
+    // A GIF's or video's still picture: Telegram's own preview when it is a picture. Some GIFs only have
+    // a short video as their preview: then its first frame, or (no preview at all) the GIF's own.
     override fun getThumb(chatId: Long, messageId: Long, size: Int): ByteArray? {
-        val thumb = TdlibMedia.thumbnailOf(message(chatId, messageId)) ?: return null
-        if (thumb.format !is TdApi.ThumbnailFormatJpeg && thumb.format !is TdApi.ThumbnailFormatPng &&
-            thumb.format !is TdApi.ThumbnailFormatWebp) return null
-        return TdlibMedia.fitJpeg(TdlibMedia.bytes(thumb.file), size, size)
+        val m = message(chatId, messageId)
+        val thumb = TdlibMedia.thumbnailOf(m)
+        val format = thumb?.format
+        if (format is TdApi.ThumbnailFormatJpeg || format is TdApi.ThumbnailFormatPng || format is TdApi.ThumbnailFormatWebp) {
+            return TdlibMedia.fitJpeg(TdlibMedia.bytes(thumb.file), size, size)
+        }
+        val video = when {
+            format is TdApi.ThumbnailFormatMpeg4 -> thumb.file
+            m.content is TdApi.MessageAnimation -> (m.content as TdApi.MessageAnimation).animation.animation
+                .takeIf { TdlibMedia.size(it) in 1..MAX_GIF_FOR_PICTURE }
+            else -> null
+        } ?: return null
+        return TdlibMedia.firstFrame(video)?.let { TdlibMedia.fitJpeg(it, size, size) }
     }
 
     private fun caption(text: String) = TdApi.FormattedText(text, emptyArray())
@@ -337,6 +365,11 @@ class TdlibBackend : Backend {
                 }
             }
         }
+    }
+
+    private companion object {
+        const val FORUM_UNREAD_MS = 60_000L
+        const val MAX_GIF_FOR_PICTURE = 10L * 1024 * 1024  // a GIF downloaded only for its first frame
     }
 
     override fun sendPhoto(chatId: Long, topicId: Long?, photo: ByteArray, mimeType: String, caption: String, replyToId: Long?): Long {
