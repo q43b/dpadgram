@@ -64,6 +64,8 @@ android {
     sourceSets {
         getByName("debug") {
             jniLibs.directories.add("../tdlib/libs")
+            // Direct mode's animated stickers (android/stickeranim/build.sh; libs/ git-ignored too)
+            jniLibs.directories.add("../stickeranim/libs")
             java.directories.add("../tdlib/java")
         }
     }

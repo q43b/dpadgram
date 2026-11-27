@@ -15,5 +15,7 @@ object DirectModeImpl : DirectMode {
         return TdlibBackend()
     }
 
+    override val animatesStickers get() = StickerAnimator.available
+
     override fun forget(context: Context, profileId: String) = Tdlib.forget(context, profileId)
 }

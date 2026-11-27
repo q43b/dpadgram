@@ -30,7 +30,11 @@ object StickerSetting {
     fun mode(context: Context): Mode =
         Mode.entries.firstOrNull { it.key == prefs(context).getString(KEY_MODE, null) } ?: Mode.STILL
 
-    fun saveMode(context: Context, mode: Mode) = prefs(context).edit().putString(KEY_MODE, mode.key).apply()
+    // What gets ready in the background (stills or moving ones) follows this
+    fun saveMode(context: Context, mode: Mode) {
+        prefs(context).edit().putString(KEY_MODE, mode.key).apply()
+        StickerPrefetch.restart(context)
+    }
 
     fun packs(context: Context): Packs =
         Packs.entries.firstOrNull { it.key == prefs(context).getString(KEY_PACKS, null) } ?: Packs.ANY

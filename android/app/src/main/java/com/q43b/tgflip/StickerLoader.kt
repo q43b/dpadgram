@@ -43,7 +43,7 @@ class StickerLoader(
     var api: Backend? = null
 
     private val dir = MediaCache.folder(context, "stickers")
-    private val sizePx = (sizeDp * context.resources.displayMetrics.density).roundToInt().coerceIn(32, 512)
+    private val sizePx = pxFor(context, sizeDp)
     private val memory = LruCache<String, Bitmap>(MEMORY_STICKERS)
     private val playing = object : LruCache<String, Drawable>(animatedKept) {
         override fun entryRemoved(evicted: Boolean, key: String, old: Drawable, new: Drawable?) {
@@ -130,7 +130,7 @@ class StickerLoader(
     private suspend fun downloadAnimated(id: Long, chatId: Long?, messageId: Long?, key: String): Drawable? {
         val api = api ?: return null
         val bytes = try {
-            downloads.withPermit { api.getSticker(id, sizePx, chatId, messageId, animated = true) }
+            downloads.withPermit { onScreen { api.getSticker(id, sizePx, chatId, messageId, animated = true) } }
         } catch (e: IOException) {
             null
         } ?: return null
@@ -161,7 +161,7 @@ class StickerLoader(
     private suspend fun download(id: Long, chatId: Long?, messageId: Long?, key: String): Bitmap? {
         val api = api ?: return null
         val bytes = try {
-            downloads.withPermit { api.getSticker(id, sizePx, chatId, messageId) }
+            downloads.withPermit { onScreen { api.getSticker(id, sizePx, chatId, messageId) } }
         } catch (e: IOException) {
             null
         } ?: return null
@@ -186,7 +186,22 @@ class StickerLoader(
         }
     }
 
+    // Getting stickers ready in the background waits while a screen loads its own
+    private inline fun <T> onScreen(fetch: () -> T): T {
+        StickerPrefetch.onScreen.incrementAndGet()
+        try {
+            return fetch()
+        } finally {
+            StickerPrefetch.onScreen.decrementAndGet()
+        }
+    }
+
     companion object {
+        fun pxFor(context: Context, sizeDp: Int) = (sizeDp * context.resources.displayMetrics.density).roundToInt().coerceIn(32, 512)
+
+        // The size of the chat's (and the pack screen's) stickers, which StickerPrefetch gets ready
+        fun chatPx(context: Context) = pxFor(context, CHAT_SIZE_DP)
+
         const val CHAT_SIZE_DP = 96  // as in message_row.xml
         const val EMOJI_SIZE_DP = 20  // custom emoji inside text, about the text's height
         private const val MEMORY_STICKERS = 40  // at 144×144 px about 80 KB each

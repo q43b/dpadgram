@@ -17,6 +17,9 @@ interface DirectMode {
     // The Backend of a logged-in Direct account (starts TDLib for it when it isn't running)
     fun backend(context: Context): Backend
 
+    // Animated and video stickers can be made to move on the phone (the Animated sticker setting)
+    val animatesStickers: Boolean
+
     // The account is being removed from the phone: log out of Telegram and delete its TDLib folders
     fun forget(context: Context, profileId: String)
 }

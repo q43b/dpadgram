@@ -27,8 +27,10 @@ object TdlibLive {
     // The reactions last seen per message: TDLib's "interaction info" also changes with every view and
     // reply count (channels: all the time); only a change of the reactions is an event, as from the server
     private val reactionsSeen = ConcurrentHashMap<String, String>()
+    private val ringing = ConcurrentHashMap.newKeySet<Int>()  // incoming calls ringing now
 
     fun clear() {
+        ringing.clear()
         TdlibJson.chats.clear()
         TdlibJson.users.clear()
         TdlibJson.supergroups.clear()
@@ -121,6 +123,19 @@ object TdlibLive {
             // Pinned or unpinned (live.py on_pinned): the app asks for the pinned list again
             is TdApi.UpdateMessageIsPinned -> broadcast(JSONObject().put("type", "pinned").put("chat_id", update.chatId)
                 .put("ids", JSONArray(listOf(TdlibJson.appId(update.messageId)))).put("pinned", update.isPinned))
+            // Someone calling me (live.py on_phone_call): ringing while pending, ended in any other state.
+            // TDLib repeats "pending" as the call gets set up, so each call rings once.
+            is TdApi.UpdateCall -> {
+                val call = update.call
+                if (call.isOutgoing) return
+                if (call.state is TdApi.CallStatePending) {
+                    if (ringing.add(call.id)) broadcast(JSONObject().put("type", "call_ringing").put("call_id", call.id)
+                        .put("chat_id", call.userId).put("name", TdlibJson.userName(TdlibJson.users[call.userId]))
+                        .put("video", call.isVideo))
+                } else if (ringing.remove(call.id)) {
+                    broadcast(JSONObject().put("type", "call_ended").put("call_id", call.id))
+                }
+            }
             // TDLib also "deletes" messages it only forgets from its cache; those aren't news
             is TdApi.UpdateDeleteMessages -> if (update.isPermanent && !update.fromCache) {
                 broadcast(JSONObject().put("type", "deleted").put("chat_id", update.chatId)

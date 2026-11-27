@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 // Direct mode's Backend (2.0 step 4): the same questions the screens ask our server, answered by TDLib
 // on the phone, in the same models (built from the same JSON by TdlibJson). Like ApiClient, every call
 // blocks until it has an answer, so screens call it from background threads; failures are IOExceptions.
-// Stickers are still pictures here (no animation on the phone yet).
+// Animated stickers are made on the phone (StickerAnimator).
 class TdlibBackend : Backend {
     override val hasServer get() = true
 
@@ -414,10 +414,14 @@ class TdlibBackend : Backend {
     private fun stickerList(stickers: Array<TdApi.Sticker>): List<StickerInfo> =
         stickers.map { StickerInfo.fromJson(TdlibStickers.json(it)) }
 
-    // A still picture (animated = true asks for a moving one, which Direct mode doesn't make yet:
-    // the still comes back, as from a server without the Animated stickers module)
-    override fun getSticker(id: Long, size: Int, chatId: Long?, messageId: Long?, animated: Boolean): ByteArray? =
-        sticker(id, chatId, messageId)?.let { TdlibStickers.still(it, size.coerceIn(32, 512)) }
+    // A still picture, or with animated = true an animated WebP made on the phone (StickerAnimator) for
+    // animated and video stickers; the still when that can't be made, as from the server
+    override fun getSticker(id: Long, size: Int, chatId: Long?, messageId: Long?, animated: Boolean): ByteArray? {
+        val s = sticker(id, chatId, messageId) ?: return null
+        val px = size.coerceIn(32, 512)
+        if (animated) StickerAnimator.animated(s, px)?.let { return it }
+        return TdlibStickers.still(s, px)
+    }
 
     override fun getStickerPacks(): List<StickerPack> {
         val sets = call(TdApi.GetInstalledStickerSets(TdApi.StickerTypeRegular())) as TdApi.StickerSets

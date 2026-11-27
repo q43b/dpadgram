@@ -12,8 +12,8 @@ import java.util.concurrent.ConcurrentHashMap
 // Direct mode's stickers (2.0 step 6), what server/tgflip/routes/stickers.py does for Server mode.
 // Every sticker the app is shown is remembered by its id (like the server's sticker_documents), so its
 // picture and sending need no second look-up; custom emoji are remembered by their custom emoji id too.
-// Pictures are stills only: static stickers as they are, animated and video ones as Telegram's preview.
-// (Server mode animates them with the PC's Animated stickers module; the phone has no converter yet.)
+// Still pictures: static stickers as they are, animated and video ones as Telegram's preview; moving
+// ones (Settings: Animated) are made by StickerAnimator, as the PC's Animated stickers module does.
 object TdlibStickers {
     val known = ConcurrentHashMap<Long, TdApi.Sticker>()
 

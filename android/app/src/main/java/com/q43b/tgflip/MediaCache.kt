@@ -10,6 +10,9 @@ import java.io.File
 // "Separate sticker cache" gives the stickers folder limits and clearing of its own; the
 // media limits then leave it alone. trim() applies them, at app start and when a limit
 // changes. Text (chats, messages) is LocalCache's, and only "Delete all saved data" touches it.
+// Stickers (and custom emoji) are one folder for every account (since 2.0): a sticker's id is the
+// same everywhere in Telegram, so what one account fetched (through the server or Direct mode)
+// serves the others too. Everything else is per account, since chat and message ids repeat.
 // Reads and deletes files, so call from a background thread.
 object MediaCache {
     private const val KEY_DAYS = "media_cache_days"
@@ -24,7 +27,11 @@ object MediaCache {
     val dayChoices = listOf(1, 7, 30, 90, 0)
     val mbChoices = listOf(10, 25, 50, 100, 0)
 
-    fun folder(context: Context, kind: String) = File(root(context), kind)
+    fun folder(context: Context, kind: String) =
+        if (kind == STICKERS) sharedStickers(context) else File(root(context), kind)
+
+    // The main account's media folder holds the shared stickers (where they always were for it)
+    private fun sharedStickers(context: Context) = File(File(context.cacheDir, ROOT), STICKERS)
 
     // "Last used" is the file's modified time: refresh it when a file is shown
     fun touch(file: File) {
@@ -63,8 +70,23 @@ object MediaCache {
 
     fun trim(context: Context) = synchronized(this) {
         File(context.cacheDir, "photos").deleteRecursively()  // where 0.8 and 0.9.0 kept photos
+        shareOldStickers(context)
         trimFiles(mediaFiles(context), keepDays(context), maxMb(context))
         if (separateStickers(context)) trimFiles(stickerFiles(context), stickerKeepDays(context), stickerMaxMb(context))
+    }
+
+    // Before 2.0 other accounts had stickers of their own: move them into the shared folder
+    private fun shareOldStickers(context: Context) {
+        val shared = sharedStickers(context)
+        context.cacheDir.listFiles()?.filter { it.name.startsWith(ROOT + "_") }?.forEach { accountRoot ->
+            val old = File(accountRoot, STICKERS)
+            old.listFiles()?.forEach { file ->
+                shared.mkdirs()
+                val target = File(shared, file.name)
+                if (target.exists() || !file.renameTo(target)) file.delete()
+            }
+            old.delete()
+        }
     }
 
     // Older than days since last used go first, then the least recently used beyond mb
@@ -89,15 +111,14 @@ object MediaCache {
 
     // The media cache; stickers too unless they are separate
     fun clear(context: Context) = synchronized(this) {
-        if (separateStickers(context)) {
-            root(context).listFiles()?.filter { it.name != STICKERS }?.forEach { it.deleteRecursively() }
-        } else {
-            root(context).deleteRecursively()
-        }
+        root(context).listFiles()?.filter { it.name != STICKERS }?.forEach { it.deleteRecursively() }
+        if (!separateStickers(context)) sharedStickers(context).deleteRecursively()
     }
 
     // Under the hood > Local cache (since 1.3.0): one folder per kind of file, and deleting one
-    fun kindFolders(context: Context): List<File> = root(context).listFiles()?.filter { it.isDirectory }.orEmpty()
+    fun kindFolders(context: Context): List<File> =
+        root(context).listFiles()?.filter { it.isDirectory && it.name != STICKERS }.orEmpty() +
+            listOf(sharedStickers(context)).filter { it.isDirectory }
 
     fun deleteKind(context: Context, kind: String) = synchronized(this) {
         folder(context, kind).deleteRecursively()
@@ -119,13 +140,14 @@ object MediaCache {
     // Each account has its own media folder: chat and message ids repeat between accounts
     private fun root(context: Context) = File(context.cacheDir, ROOT + Profiles.suffix(context))
 
-    private fun files(context: Context) = root(context).walkTopDown().filter { it.isFile }.toList()
+    // This account's media and the shared stickers
+    private fun files(context: Context) = kindFolders(context).flatMap { folder -> folder.walkTopDown().filter { it.isFile }.toList() }
 
-    private fun stickerFiles(context: Context) = folder(context, STICKERS).walkTopDown().filter { it.isFile }.toList()
+    private fun stickerFiles(context: Context) = sharedStickers(context).walkTopDown().filter { it.isFile }.toList()
 
     private fun mediaFiles(context: Context): List<File> {
         if (!separateStickers(context)) return files(context)
-        val stickers = folder(context, STICKERS)
+        val stickers = sharedStickers(context)
         return files(context).filter { it.parentFile != stickers }
     }
 

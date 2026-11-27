@@ -11,6 +11,7 @@ import android.widget.ArrayAdapter
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
@@ -203,7 +204,7 @@ class SettingsGroupActivity : AppCompatActivity() {
 
     // How stickers show, and from which packs they may download (docs/stickers-plan.md).
     // Animated is chosen only where it can work: Android 9+, and a server whose modules provide
-    // animated_stickers (asked when chosen). "Only chosen packs" isn't built yet: it says so.
+    // animated_stickers (asked when chosen), or for a Direct mode account the phone's own converter. "Only chosen packs" isn't built yet: it says so.
     private fun stickerRows(): List<SettingRow> {
         val mode = StickerSetting.mode(this)
         val packs = StickerSetting.packs(this)
@@ -215,6 +216,27 @@ class SettingsGroupActivity : AppCompatActivity() {
                 saved()
             },
         ) else emptyList()
+        // Getting packs ready in the background (StickerPrefetch), with its progress while the app runs
+        val prefetch = StickerPrefetch.mode(this)
+        val progress = when (StickerPrefetch.state) {
+            StickerPrefetch.State.RUNNING -> getString(R.string.prefetch_progress, StickerPrefetch.ready, StickerPrefetch.total)
+            StickerPrefetch.State.DONE -> getString(R.string.prefetch_done, StickerPrefetch.total)
+            StickerPrefetch.State.FULL -> getString(R.string.prefetch_full, StickerPrefetch.ready, StickerPrefetch.total)
+            StickerPrefetch.State.FAILED -> getString(R.string.prefetch_failed)
+            StickerPrefetch.State.IDLE -> ""
+        }.takeIf { prefetch != StickerPrefetch.Mode.OFF && mode != StickerSetting.Mode.DATA_SAVER }.orEmpty()
+        val prefetchRows = if (mode == StickerSetting.Mode.DATA_SAVER) emptyList() else listOfNotNull(
+            SettingRow(getString(R.string.setting_prefetch, getString(prefetch.label)) + progress) {
+                val modes = StickerPrefetch.Mode.entries
+                MessageMenu.choose(this, getString(R.string.prefetch_title), modes.map { getString(it.label) }) { which ->
+                    StickerPrefetch.saveMode(this, modes[which])
+                    saved()
+                    if (modes[which] == StickerPrefetch.Mode.CHOSEN && StickerPrefetch.chosen(this).isEmpty()) choosePrefetchPacks()
+                }
+            },
+            if (prefetch == StickerPrefetch.Mode.CHOSEN) SettingRow(getString(R.string.setting_prefetch_packs,
+                StickerPrefetch.chosen(this).size)) { choosePrefetchPacks() } else null,
+        )
         return listOf(
             SettingRow(getString(R.string.setting_stickers, getString(mode.label))) {
                 val modes = StickerSetting.Mode.entries
@@ -235,7 +257,37 @@ class SettingsGroupActivity : AppCompatActivity() {
                     }
                 }
             },
-        ) + pickerAll
+        ) + pickerAll + prefetchRows
+    }
+
+    // A checklist of my installed packs (Recent and Favorites are always got ready)
+    private fun choosePrefetchPacks() {
+        val api = Backends.create(this)
+        lifecycleScope.launch {
+            val packs = try {
+                withContext(Dispatchers.IO) { api.getStickerPacks() }
+            } catch (e: IOException) {
+                Toast.makeText(this@SettingsGroupActivity, R.string.prefetch_no_packs, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            if (packs.isEmpty()) {
+                Toast.makeText(this@SettingsGroupActivity, R.string.prefetch_none_installed, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val ticked = StickerPrefetch.chosen(this@SettingsGroupActivity)
+            val checked = BooleanArray(packs.size) { packs[it].id in ticked }
+            AlertDialog.Builder(this@SettingsGroupActivity)
+                .setTitle(R.string.prefetch_packs_title)
+                .setMultiChoiceItems(packs.map { "${it.title} (${it.count})" }.toTypedArray(), checked) { _, which, on ->
+                    checked[which] = on
+                }
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    StickerPrefetch.saveChosen(this@SettingsGroupActivity, packs.filterIndexed { i, _ -> checked[i] }.map { it.id }.toSet())
+                    saved()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show().also { Themer.apply(it) }.listView.wrapAround(wrapsDown = false)
+        }
     }
 
     // Things that save keypresses: quick phrases for now
@@ -266,6 +318,17 @@ class SettingsGroupActivity : AppCompatActivity() {
     private fun chooseAnimated() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
             Toast.makeText(this, R.string.stickers_animated_android, Toast.LENGTH_LONG).show()
+            return
+        }
+        // Direct mode: the phone makes them move itself, no server asked
+        val direct = DirectModes.available
+        if (direct != null && Profiles.current(this).direct) {
+            if (direct.animatesStickers) {
+                StickerSetting.saveMode(this, StickerSetting.Mode.ANIMATED)
+                saved()
+            } else {
+                Toast.makeText(this, R.string.stickers_animated_direct_missing, Toast.LENGTH_LONG).show()
+            }
             return
         }
         val api = ApiClient(settings.getAddress(), settings.getToken().orEmpty())

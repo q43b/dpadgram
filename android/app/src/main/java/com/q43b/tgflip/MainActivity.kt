@@ -216,6 +216,7 @@ class MainActivity : AppCompatActivity() {
             wasConnected = false
             live = LiveConnection(api, lifecycleScope, ::showConnection, ::onServerEvent).also { it.start() }
             loadChats(quiet = false)
+            StickerPrefetch.start(this@MainActivity)
         }
     }
 
@@ -244,6 +245,7 @@ class MainActivity : AppCompatActivity() {
                     wasConnected = false
                     live = LiveConnection(api, lifecycleScope, ::showConnection, ::onServerEvent).also { it.start() }
                     loadChats(quiet = false)
+                    StickerPrefetch.start(this@MainActivity)
                 }
             }
         }

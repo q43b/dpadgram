@@ -38,3 +38,5 @@ server/module_data/
 # TDLib for Direct mode (2.0): the built library and its generated Java, made by android/tdlib/build.sh
 android/tdlib/libs/
 android/tdlib/java/
+# Direct mode's animated stickers, made by android/stickeranim/build.sh
+android/stickeranim/libs/

@@ -63,8 +63,11 @@ class UnderTheHoodActivity : AppCompatActivity() {
         list.adapter = adapter
         list.setOnItemClickListener { _, _, position, _ -> rows[position].open() }
         list.requestFocus()
-        loadServerInfo()
+        if (direct) redraw() else loadServerInfo()
     }
+
+    // A Direct mode account has no server: only the phone's own tools are shown
+    private val direct by lazy { Profiles.current(this).direct }
 
     // Also after coming back from a tool, so the highlight stays right
     override fun onResume() {
@@ -87,6 +90,7 @@ class UnderTheHoodActivity : AppCompatActivity() {
 
     // Quietly: if the server can't be reached, the row just isn't highlighted
     private fun countMessages() {
+        if (direct) return
         val settings = ServerSettings(this)
         val api = ApiClient(settings.getAddress(), settings.getToken().orEmpty())
         lifecycleScope.launch {
@@ -130,13 +134,14 @@ class UnderTheHoodActivity : AppCompatActivity() {
         }
     }
 
-    private fun rows() = listOf(
+    private fun rows() = (if (direct) listOf(SettingRow(getString(R.string.under_the_hood_direct)) {}) else listOf(
         SettingRow(serverLine) { loadServerInfo() },
         if (noLogModule) SettingRow(getString(R.string.under_the_hood_live_logs_missing)) { showNoLogModule() }
         else SettingRow(getString(R.string.under_the_hood_live_logs)) { LogActivity.start(this) },
         SettingRow(getString(R.string.under_the_hood_server_messages)) { ServerMessagesActivity.start(this) }
             .also { messagesRow = it },
         SettingRow(getString(R.string.under_the_hood_modules)) { ModulesActivity.start(this) },
+    )) + listOf(
         SettingRow(getString(R.string.under_the_hood_local_cache)) { LocalCacheActivity.start(this) },
         SettingRow(getString(R.string.under_the_hood_load_theme)) { pickTheme.launch("*/*") },
     ) + listOfNotNull(tdlibTest?.let { test ->
