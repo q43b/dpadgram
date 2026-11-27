@@ -10,21 +10,26 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.Layout
 import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.format.Formatter
 import android.graphics.drawable.Drawable
 import android.text.Spanned
+import android.text.style.AlignmentSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.ImageSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
@@ -57,6 +62,7 @@ class ChatActivity : AppCompatActivity() {
     // What each row of the list is: the message it belongs to (an index into messages, -1 for the
     // "Load older messages" row) and whether it is that message's media row. A message with media
     // has two rows, kept together by MessageRowAdapter.
+    // Rows that aren't a message have a negative messageIndex: OLDER_ROW, DAY_ROW, WRITE_ROW.
     private class RowRef(val messageIndex: Int, val media: Boolean)
 
     private var pinnedMessages: List<Message> = emptyList()  // newest first; the newest shows in pinnedBar
@@ -130,8 +136,9 @@ class ChatActivity : AppCompatActivity() {
     private lateinit var composeBar: TextView
     private var replyingTo: Message? = null
     private var editing: Message? = null
+    // Back while the box is open: first cancels a reply or edit, then closes the box (a draft stays)
     private val cancelComposeOnBack = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = cancelCompose()
+        override fun handleOnBackPressed() = if (replyingTo != null || editing != null) cancelCompose() else hideWriter(toList = true)
     }
 
     private lateinit var api: Backend
@@ -160,6 +167,13 @@ class ChatActivity : AppCompatActivity() {
     private val pickFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         result.data?.data?.let(::sendFile)
     }
+    private var style = ChatStyle.Style.TIDY  // Settings > Appearance > Chat style, read when the chat opens
+    private lateinit var reader: ScrollView  // Inbox style: one message opened to read
+    private lateinit var readerText: TextView
+    private var readingIndex = -1  // the message open in the reader, -1 = none
+    private val closeReaderOnBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = closeReader()
+    }
     private var chatId = 0L
     private var chatReactions: List<String>? = null  // what this chat allows, asked once per screen
     private var topicId: Long? = null  // set when this is one topic of a forum group
@@ -183,6 +197,7 @@ class ChatActivity : AppCompatActivity() {
         // sending and the other actions then fail with their usual messages
         val settings = ServerSettings(this)
         api = Backends.create(this)
+        style = ChatStyle.load(this)
         cache = LocalCache(this)
         chatId = intent.getLongExtra(EXTRA_CHAT_ID, 0)
         if (intent.hasExtra(EXTRA_TOPIC_ID)) topicId = intent.getLongExtra(EXTRA_TOPIC_ID, 0)
@@ -222,10 +237,17 @@ class ChatActivity : AppCompatActivity() {
         messageList.setOnItemClickListener { _, _, position, _ -> onRowChosen(position) }
         composeBar = findViewById(R.id.compose_bar)
         onBackPressedDispatcher.addCallback(this, cancelComposeOnBack)
+        reader = findViewById(R.id.reader)
+        readerText = findViewById(R.id.reader_text)
+        onBackPressedDispatcher.addCallback(this, closeReaderOnBack)  // added last: asked first
 
         // OK on the keypad sends. We act on key-up and swallow key-down too,
         // so one press can never send twice.
         messageInput = findViewById(R.id.message_input)
+        // Up from the box into the messages closes it again while it is empty
+        messageInput.setOnFocusChangeListener { _, focused ->
+            if (!focused && messageInput.text.isBlank()) messageInput.post { hideWriter(toList = false) }
+        }
         messageInput.setOnKeyListener { _, keyCode, event ->
             if (keyCode != KeyEvent.KEYCODE_DPAD_CENTER && keyCode != KeyEvent.KEYCODE_ENTER) {
                 return@setOnKeyListener false
@@ -260,7 +282,7 @@ class ChatActivity : AppCompatActivity() {
         if (api.hasServer) {
             live = LiveConnection(api, lifecycleScope, ::showConnection, ::onServerEvent).also { it.start() }
         } else {
-            connection.showNoServer()
+            connection.showNoServerDot()
         }
         lifecycleScope.launch {
             // On a fresh screen, show the messages saved last time while the real ones load
@@ -288,6 +310,7 @@ class ChatActivity : AppCompatActivity() {
     // phone's keyboard app uses F1 while typing. Caught here, before the list sees them;
     // we act on key-up, like sending.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (readingIndex >= 0 && readerKey(event)) return true
         if (event.isLeftSoftKey()) {
             if (event.action == KeyEvent.ACTION_UP) markAsRead()
             return true
@@ -337,30 +360,21 @@ class ChatActivity : AppCompatActivity() {
         // On a sticker's media row the menu starts with its pack
         val sticker = focusedRef()?.let { messages[it.messageIndex] }?.takeIf { it.sticker != null }
             ?.takeIf { ref -> focusedRef()?.media == true || besidePicture(ref) }
+        // One list (since 2.0), no "Send media…" submenu
         val items = listOfNotNull(sticker?.let { R.string.action_view_pack }) +
-            listOf(R.string.quick_phrases, R.string.menu_stickers, R.string.menu_media, R.string.menu_record_voice) +
+            listOf(R.string.menu_send_photo, R.string.menu_send_video, R.string.menu_send_file, R.string.menu_record_voice,
+                R.string.menu_stickers, R.string.menu_quick_phrase) +
             listOfNotNull(R.string.menu_pinned.takeIf { pinnedMessages.isNotEmpty() })
         MessageMenu.choose(this, getString(R.string.soft_key_menu), items.map(::getString)) { which ->
             when (items[which]) {
                 R.string.action_view_pack -> pickSticker.launch(StickerPickerActivity.PackOf(sticker!!.sticker!!.id, chatId, sticker.id))
-                R.string.quick_phrases -> showQuickPhrases()
+                R.string.menu_quick_phrase -> showQuickPhrases()
                 R.string.menu_record_voice -> startRecording()
                 R.string.menu_pinned -> showPinned()
-                R.string.menu_media -> showMediaMenu()
-                R.string.menu_stickers -> pickSticker.launch(null)
-                else -> showComingLater()
-            }
-        }
-    }
-
-    // Send media: a photo, or (later) a video
-    private fun showMediaMenu() {
-        val items = listOf(R.string.menu_send_photo, R.string.menu_send_video, R.string.menu_send_file)
-        MessageMenu.choose(this, getString(R.string.menu_media_title), items.map(::getString)) { which ->
-            when (items[which]) {
                 R.string.menu_send_photo -> startPick(pickPhoto, "image/*")
                 R.string.menu_send_video -> startPick(pickVideo, "video/*")
                 R.string.menu_send_file -> startPick(pickFile, "*/*")
+                R.string.menu_stickers -> pickSticker.launch(null)
                 else -> showComingLater()
             }
         }
@@ -738,12 +752,46 @@ class ChatActivity : AppCompatActivity() {
         val end = maxOf(messageInput.selectionStart, messageInput.selectionEnd).coerceAtLeast(0)
         val needsSpace = start > 0 && !text[start - 1].isWhitespace()
         text.replace(start, end, if (needsSpace) " $phrase" else phrase)
-        // On the next frame: the menu dialog is still closing now and could take focus back
-        messageInput.post { messageInput.requestFocus() }
+        openWriter()
     }
 
-    private fun showMessageMenu(message: Message) =
-        MessageMenu.show(this, snippet(message), message, messageActions)
+    // OK on a message (since 2.0): its reactions in a row on top, then the media's own action, Reply,
+    // Edit (my text), Forward, Copy text, and "More…" with everything else messageActions offers
+    private fun showMessageMenu(message: Message) {
+        val available = messageActions.filter { it.isAvailable(message) }
+        val main = MAIN_ACTIONS.mapNotNull { label -> available.find { it.label == label } }
+        val copy = MessageAction(R.string.action_copy, isAvailable = { it.text.isNotEmpty() }, perform = ::copyText)
+        val more = available - main.toSet()
+        val entries = main + listOfNotNull(copy.takeIf { it.isAvailable(message) }) +
+            listOfNotNull(MessageAction(R.string.action_more) { MessageMenu.show(this, snippet(message), message, more) }
+                .takeIf { more.isNotEmpty() })
+        val mine = message.reactions.filter { it.mine }.map { it.emoji }.toSet()
+        val menu = ReactionMenu(this, snippet(message), entries.map { getString(it.label) }, mine,
+            onReact = { emoji -> setReaction(message, if (emoji in mine) null else emoji) },
+            onAllReactions = { startReact(message) },
+        ) { which -> entries[which].perform(message) }
+        if (message.call != null || message.service != null) return
+        val known = chatReactions
+        if (known != null) {
+            menu.setReactions(known)
+            return
+        }
+        lifecycleScope.launch {
+            val allowed = try {
+                withContext(Dispatchers.IO) { api.getReactions(chatId) }.also { chatReactions = it }
+            } catch (e: IOException) {
+                return@launch  // no row; "More…" still has React…
+            }
+            menu.setReactions(allowed)
+        }
+    }
+
+    private fun copyText(message: Message) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.app_name), message.text))
+        showStatus(getString(R.string.copied))
+        hideStatusLater(getString(R.string.copied))
+    }
 
     // Does nothing while there is nothing unread, like the web version
     private fun markAsRead() {
@@ -804,9 +852,43 @@ class ChatActivity : AppCompatActivity() {
     // time, sender, caption, the media line, reactions) to the left of the picture, so it takes no more
     // room than the picture. Without pictures (data saver) it has a media row like other media.
     private fun besidePicture(m: Message) =
-        (m.sticker != null || m.gif != null) && m.call == null && m.service == null && StickerSetting.showsPictures(this)
+        style != ChatStyle.Style.INBOX &&
+            (m.sticker != null || m.gif != null) && m.call == null && m.service == null && StickerSetting.showsPictures(this)
 
-    private fun hasMediaRow(m: Message) = hasMedia(m) && !besidePicture(m)
+    // Since 2.0 a separate media row only when the message has words of its own to keep apart from it
+    // (a caption or a reply quote); otherwise its media line is part of the message row
+    // With bubbles the media line is always inside the message's box.
+    private fun hasMediaRow(m: Message) = style == ChatStyle.Style.TIDY && hasMedia(m) && !besidePicture(m) &&
+        (m.text.isNotEmpty() || m.replyToId != null)
+
+    // A message drawn as a box (Bubbles): not calls and "pinned a message" lines, which stay plain lines
+    private fun inBubble(m: Message) = style == ChatStyle.Style.BUBBLES && m.call == null && m.service == null
+
+    // The media line goes into the message row itself
+    private fun mediaInRow(m: Message) = hasMedia(m) && !hasMediaRow(m)
+
+    // Tidy list (2.0): a run is messages from the same person (me, or one sender) with no more than
+    // RUN_GAP_MS between them, on one day; the sender's name shows once, on the run's first message
+    private fun startsRun(index: Int): Boolean {
+        val m = messages.getOrNull(index) ?: return true
+        val before = messages.getOrNull(index - 1) ?: return true
+        if (m.call != null || m.service != null || before.call != null || before.service != null) return true
+        if (MessageFormat.dayKey(m.date) != MessageFormat.dayKey(before.date)) return true
+        if (runKey(m) != runKey(before)) return true
+        val gap = MessageFormat.millis(m.date) - MessageFormat.millis(before.date)
+        return gap !in 0..RUN_GAP_MS
+    }
+
+    private fun runKey(m: Message) = if (m.out) "me" else (m.senderId?.toString() ?: m.sender ?: "them")
+
+    // What goes in the small column on the right of a message row: "14:05", "(edited)", "✓✓", "📌"
+    private fun timeColumn(m: Message): String {
+        var time = formatDate(m.date)
+        if (m.edited) time += " ${getString(R.string.edited)}"
+        if (m.read == true) time += " ${getString(R.string.read_mark)}"  // the other person has read it
+        if (m.pinned) time += " 📌"
+        return time
+    }
 
     // The position of a message's own row (its media row, if it has one, follows it)
     private fun positionOf(messageIndex: Int) = refs.indexOfFirst { it.messageIndex == messageIndex && !it.media }
@@ -821,7 +903,10 @@ class ChatActivity : AppCompatActivity() {
     // How a row is drawn: see MessageRowAdapter
     private fun rowInfo(position: Int): MessageRowAdapter.Info {
         val ref = refs.getOrNull(position)
-        if (ref == null || ref.messageIndex < 0) return MessageRowAdapter.Info()
+        if (ref == null || ref.messageIndex < 0) return MessageRowAdapter.Info(
+            day = ref?.messageIndex == DAY_ROW,
+            write = ref?.messageIndex == WRITE_ROW,
+        )
         val message = messages.getOrNull(ref.messageIndex) ?: return MessageRowAdapter.Info()
         val focused = focusedRef()
         val focusedHere = messageList.hasFocus() && focused != null && focused.messageIndex == ref.messageIndex
@@ -838,6 +923,14 @@ class ChatActivity : AppCompatActivity() {
         }
         return MessageRowAdapter.Info(
             media = ref.media,
+            time = if (ref.media || inBubble(message) || style == ChatStyle.Style.INBOX) null else timeColumn(message),
+            oneLine = style == ChatStyle.Style.INBOX,
+            mine = message.out && style == ChatStyle.Style.TIDY,
+            bubble = when {
+                !inBubble(message) -> MessageRowAdapter.Bubble.NONE
+                message.out -> MessageRowAdapter.Bubble.MINE
+                else -> MessageRowAdapter.Bubble.THEIRS
+            },
             partnerBelow = refs.getOrNull(position + 1)?.messageIndex == ref.messageIndex,
             partnerAbove = refs.getOrNull(position - 1)?.messageIndex == ref.messageIndex,
             partnerFocused = focusedHere && position != messageList.selectedItemPosition,
@@ -859,10 +952,12 @@ class ChatActivity : AppCompatActivity() {
     // OK on a message's own row opens its menu; OK on its media row does the media's main action
     private fun onRowChosen(position: Int) {
         val ref = refs.getOrNull(position) ?: return
-        if (ref.messageIndex < 0) {
-            loadOlder()
-            return
+        when (ref.messageIndex) {
+            OLDER_ROW -> return loadOlder()
+            WRITE_ROW -> return openWriter()
+            DAY_ROW -> return
         }
+        if (style == ChatStyle.Style.INBOX) return openReader(ref.messageIndex)
         val message = messages[ref.messageIndex]
         if (ref.media) openMedia(message) else showMessageMenu(message)
     }
@@ -970,7 +1065,11 @@ class ChatActivity : AppCompatActivity() {
         if (loaded.isEmpty()) showStatus(getString(R.string.no_messages)) else status.visibility = View.GONE
         // Newest message is at the bottom; start there, unless asked to keep a message in view
         val keepIndex = messages.indexOfFirst { it.id == keepId }
-        messageList.setSelection(if (keepIndex >= 0) positionOf(keepIndex) else messageAdapter.count - 1)
+        messageList.setSelection(when {
+            keepIndex >= 0 -> positionOf(keepIndex)
+            messages.isNotEmpty() -> positionOf(messages.lastIndex)  // the newest message, not the Write row under it
+            else -> messageAdapter.count - 1
+        })
         messageList.requestFocus()
     }
 
@@ -980,7 +1079,7 @@ class ChatActivity : AppCompatActivity() {
     }
 
     private fun showConnection(state: LiveConnection.Status) {
-        connection.showConnection(state)
+        connection.showConnectionDot(state)
         // After a reconnect we may have missed messages, so refetch
         if (state == LiveConnection.Status.CONNECTED) {
             if (wasConnected) {
@@ -1110,7 +1209,7 @@ class ChatActivity : AppCompatActivity() {
         }
         // Follow new messages only if the user is reading the bottom of the chat
         val selected = messageList.selectedItemPosition
-        val atBottom = selected == AdapterView.INVALID_POSITION || selected >= messageAdapter.count - 1
+        val atBottom = selected == AdapterView.INVALID_POSITION || selected >= positionOf(messages.lastIndex)  // the newest, its media row, or the Write row
         if (addMessage(message, follow = atBottom) && !message.out) {
             unread++
             updateReadKey()
@@ -1122,14 +1221,8 @@ class ChatActivity : AppCompatActivity() {
     private fun addMessage(message: Message, follow: Boolean): Boolean {
         if (messages.any { it.id == message.id }) return false
         messages.add(message)
-        rows.add(formatMessage(message))
-        refs.add(RowRef(messages.size - 1, false))
-        if (hasMediaRow(message)) {
-            rows.add(mediaLine(message))
-            refs.add(RowRef(messages.size - 1, true))
-        }
-        messageAdapter.notifyDataSetChanged()
-        if (follow) messageList.setSelection(messageAdapter.count - 1)
+        refreshRows()  // a new day may start with it, and the Write row stays last
+        if (follow && !messageInput.hasFocus()) messageList.setSelection(positionOf(messages.size - 1))
         saveMessages()
         return true
     }
@@ -1144,6 +1237,7 @@ class ChatActivity : AppCompatActivity() {
 
     private fun removeMessages(ids: Set<Long>) {
         if (messages.none { it.id in ids }) return
+        closeReader()  // the open message (or the ones around it) may be gone
         messages.removeAll { it.id in ids }
         if (replyingTo?.id in ids || editing?.id in ids) cancelCompose()
         refreshRows()
@@ -1166,16 +1260,27 @@ class ChatActivity : AppCompatActivity() {
         refs.clear()
         if (hasOlder) {
             rows.add(getString(R.string.load_older))
-            refs.add(RowRef(-1, false))
+            refs.add(RowRef(OLDER_ROW, false))
         }
+        var day = ""
         messages.forEachIndexed { i, m ->
-            rows.add(formatMessage(m))
+            // A day separator where a new day starts ("Today", "Yesterday", "Mon 24 Nov")
+            val key = MessageFormat.dayKey(m.date)
+            if (key.isNotEmpty() && key != day) {
+                day = key
+                rows.add(MessageFormat.dayLabel(this, m.date))
+                refs.add(RowRef(DAY_ROW, false))
+            }
+            rows.add(if (style == ChatStyle.Style.INBOX) inboxLine(m) else formatMessage(m, i))
             refs.add(RowRef(i, false))
             if (hasMediaRow(m)) {
                 rows.add(mediaLine(m))
                 refs.add(RowRef(i, true))
             }
         }
+        // The last row opens the message box (hidden until then, so the list has the room)
+        rows.add(writeRowLabel())
+        refs.add(RowRef(WRITE_ROW, false))
         lastGroup = -2
         messageAdapter.notifyDataSetChanged()
         if (before != null) {
@@ -1262,7 +1367,12 @@ class ChatActivity : AppCompatActivity() {
         val index = messages.indexOfFirst { it.id == messageId }
         if (index < 0) return
         refs.forEachIndexed { position, ref ->
-            if (ref.messageIndex == index) rows[position] = if (ref.media) mediaLine(messages[index]) else formatMessage(messages[index])
+            if (ref.messageIndex == index) rows[position] = when {
+                ref.media -> mediaLine(messages[index])
+                style == ChatStyle.Style.INBOX -> inboxLine(messages[index])
+                else -> formatMessage(messages[index], index)
+            }
+            if (index == readingIndex) showReader()
         }
         messageAdapter.notifyDataSetChanged()
     }
@@ -1310,6 +1420,7 @@ class ChatActivity : AppCompatActivity() {
             try {
                 withContext(Dispatchers.IO) { api.editMessage(chatId, message.id, text) }
                 cancelCompose()
+                hideWriter(toList = true)  // an edit is a one-off; after a new message the box stays open
                 status.visibility = View.GONE
                 // The live "edited" event will confirm this; showing it now feels instant
                 replaceMessage(message.copy(text = text, edited = true))
@@ -1341,9 +1452,7 @@ class ChatActivity : AppCompatActivity() {
     private fun showComposeBar(text: String) {
         composeBar.text = text
         composeBar.visibility = View.VISIBLE
-        cancelComposeOnBack.isEnabled = true
-        // On the next frame: the menu dialog is still closing now and could take focus back
-        messageInput.post { messageInput.requestFocus() }
+        openWriter()
     }
 
     private fun cancelCompose() {
@@ -1351,7 +1460,156 @@ class ChatActivity : AppCompatActivity() {
         replyingTo = null
         editing = null
         composeBar.visibility = View.GONE
+        cancelComposeOnBack.isEnabled = messageInput.visibility == View.VISIBLE
+    }
+
+    // The message box (since 2.0) is hidden until wanted, so the messages have the room: the list's
+    // last row ("✎ Write a message…") opens it, as do a reply, an edit or a quick phrase. With the
+    // Inbox style it takes the whole screen, like writing an SMS.
+    private fun openWriter() {
+        if (readingIndex >= 0) closeReader()
+        if (style == ChatStyle.Style.INBOX) {
+            messageList.visibility = View.GONE
+            messageInput.layoutParams = (messageInput.layoutParams as LinearLayout.LayoutParams).apply { height = 0; weight = 1f }
+            messageInput.gravity = Gravity.TOP or Gravity.START
+        }
+        messageInput.visibility = View.VISIBLE
+        cancelComposeOnBack.isEnabled = true
+        // On the next frame: a menu dialog may still be closing now and could take focus back
+        messageInput.post {
+            messageInput.requestFocus()
+            messageInput.setSelection(messageInput.text.length)
+        }
+    }
+
+    // Closed again (not while replying or editing); toList: the highlight goes to the Write row
+    private fun hideWriter(toList: Boolean) {
+        if (messageInput.visibility != View.VISIBLE || replyingTo != null || editing != null) return
+        messageInput.visibility = View.GONE
         cancelComposeOnBack.isEnabled = false
+        messageList.visibility = View.VISIBLE  // after the Inbox style's full-screen writing
+        refreshRows()  // the Write row shows the draft, if any
+        if (toList) {
+            messageList.requestFocus()
+            messageList.setSelection(refs.lastIndex)
+        }
+    }
+
+    // ---- the Inbox chat style (2.0) ----
+
+    // A message's one line: "09:02 Leo yes, the answer…" (mine "› …"), cut to fit by the row
+    private fun inboxLine(m: Message): CharSequence {
+        val p = Themes.current(this).palette(this)
+        val line = SpannableStringBuilder(formatDate(m.date))
+        line.setSpan(ForegroundColorSpan(p.textSecondary), 0, line.length, 0)
+        line.append(" ")
+        val call = m.call
+        if (call != null) return line.append(MessageFormat.call(this, call, m.out))
+        val sender = m.sender
+        when {
+            m.out -> line.append("› ")
+            sender != null -> {
+                val start = line.length
+                line.append(MessageFormat.snippet(sender, SENDER_LENGTH)).append(" ")
+                line.setSpan(StyleSpan(Typeface.BOLD), start, line.length, 0)
+            }
+        }
+        if (m.replyToId != null) line.append("↪ ")
+        val text = if (m.service == "pin") MessageFormat.pinned(this) else m.text.replace('\n', ' ')
+        if (hasMedia(m)) {
+            val start = line.length
+            line.append(mediaLine(m))
+            line.setSpan(ForegroundColorSpan(p.media), start, line.length, 0)
+            if (text.isNotEmpty()) line.append(": ")
+        }
+        line.append(text)
+        if (m.read == true) line.append(" ").append(getString(R.string.read_mark))
+        m.reactions.forEach { line.append(" ${it.emoji}${it.count}") }
+        return line
+    }
+
+    // OK on a message: it fills the screen, whole, with who and when, its media's own action on OK,
+    // Left/Right for the previous/next message, F1 Reply, F2 Options (the message menu), Back to the list
+    private fun openReader(index: Int) {
+        if (messages.getOrNull(index) == null) return
+        readingIndex = index
+        messageList.visibility = View.GONE
+        reader.visibility = View.VISIBLE
+        showReader()
+        reader.requestFocus()
+        closeReaderOnBack.isEnabled = true
+        softKeys.setLeft(getString(R.string.soft_key_reply))
+        softKeys.setRight(getString(R.string.soft_key_options))
+    }
+
+    private fun showReader() {
+        val m = messages.getOrNull(readingIndex) ?: return closeReader()
+        val who = when {
+            m.out -> getString(R.string.you)
+            m.sender != null -> m.sender
+            else -> intent.getStringExtra(EXTRA_CHAT_NAME).orEmpty()
+        }
+        val p = Themes.current(this).palette(this)
+        val text = SpannableStringBuilder()
+        text.append(who)
+        text.setSpan(StyleSpan(Typeface.BOLD), 0, text.length, 0)
+        val meta = " · ${MessageFormat.dayLabel(this, m.date)} ${timeColumn(m)} · ${readingIndex + 1}/${messages.size}\n\n"
+        text.append(meta)
+        text.setSpan(ForegroundColorSpan(p.textSecondary), text.length - meta.length, text.length, 0)
+        text.append(formatMessage(m, readingIndex))
+        // What OK does here, when it does something
+        openMediaLabel(m)?.let { label ->
+            val start = text.length
+            text.append("\n\n").append(getString(R.string.reader_ok, getString(label)))
+            text.setSpan(ForegroundColorSpan(p.textSecondary), start, text.length, 0)
+        }
+        readerText.text = text
+        reader.scrollTo(0, 0)
+    }
+
+    // The label of what openMedia does for this message, or null when it has no media action
+    private fun openMediaLabel(m: Message): Int? = MAIN_ACTIONS.take(MEDIA_ACTIONS)
+        .firstOrNull { label -> messageActions.any { it.label == label && it.isAvailable(m) } }
+
+    private fun closeReader() {
+        if (readingIndex < 0) return
+        val index = readingIndex
+        readingIndex = -1
+        reader.visibility = View.GONE
+        messageList.visibility = View.VISIBLE
+        closeReaderOnBack.isEnabled = false
+        messageList.requestFocus()
+        positionOf(index).takeIf { it >= 0 }?.let(messageList::setSelection)
+        updateReadKey()
+        softKeys.setRight(getString(R.string.soft_key_menu))
+    }
+
+    // Keys while a message is open (Inbox style); true = taken
+    private fun readerKey(event: KeyEvent): Boolean {
+        val m = messages.getOrNull(readingIndex) ?: return false
+        val up = event.action == KeyEvent.ACTION_UP
+        when {
+            event.isLeftSoftKey() -> if (up) startReply(m)
+            event.isRightSoftKey() -> if (up) showMessageMenu(m)
+            event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    val next = readingIndex + if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1
+                    if (next in messages.indices) {
+                        readingIndex = next
+                        showReader()
+                    }
+                }
+            }
+            event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER -> if (up) openMedia(m)
+            else -> return false
+        }
+        return true
+    }
+
+    // "✎ Write a message…", or the start of a draft left in the hidden box
+    private fun writeRowLabel(): String {
+        val draft = messageInput.text.toString().trim()
+        return if (draft.isEmpty()) getString(R.string.write_row) else getString(R.string.write_row_draft, MessageFormat.snippet(draft, SNIPPET_LENGTH))
     }
 
     // From the message menu: pick a chat from the list, then forward there
@@ -1434,49 +1692,51 @@ class ChatActivity : AppCompatActivity() {
     // "14:05 You: hi" / "14:05 Anna: hi" (others in groups, name in bold) / "14:05 hi" (private).
     // A reply gets a first line quoting the start of the original, if it is loaded.
     // Edited messages get "(edited)" after the time. Calls get their own colored line.
-    private fun formatMessage(message: Message): CharSequence {
+    // A message row (tidy list, 2.0): the sender's name in bold on its own line where a run starts (others,
+    // in groups; my messages are indented instead, see rowInfo), a reply's quote, the text, the media line
+    // when it is part of this row, then the reactions. The time is in its own column (timeColumn).
+    // index: the message's place in messages (for the run).
+    private fun formatMessage(message: Message, index: Int): CharSequence {
         val call = message.call
         if (call != null) return formatCall(message, call)
-        // With media only the caption stays here; the media has its own row below (mediaLine)
         val text = when {
             message.service == "pin" -> MessageFormat.pinned(this)
             hasMedia(message) -> message.text
             else -> message.text.ifEmpty { getString(R.string.media) }
         }
-        var time = if (message.edited) "${formatDate(message.date)} ${getString(R.string.edited)}" else formatDate(message.date)
-        if (message.read == true) time += " ${getString(R.string.read_mark)}"  // the other person has read it
-        if (message.pinned) time += " 📌"
-        val line = SpannableStringBuilder("$time ")
+        val body = SpannableStringBuilder()
         val sender = message.sender
-        when {
-            message.out -> line.append("${getString(R.string.you)}: ")
-            sender != null -> {
-                val start = line.length
-                line.append("${MessageFormat.snippet(sender, SENDER_LENGTH)}: ")
-                line.setSpan(StyleSpan(Typeface.BOLD), start, line.length, 0)
-            }
-        }
-        line.append(text)
-        addCustomEmoji(line, message)
-        // Beside the picture: the media line under the caption (or under the header), in the media color
-        if (besidePicture(message)) {
-            if (text.isEmpty()) trimEnd(line)
-            line.append("\n")
-            val start = line.length
-            line.append(mediaLine(message))
-            line.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).media), start, line.length, 0)
+        if (!message.out && sender != null && startsRun(index)) {
+            body.append(MessageFormat.snippet(sender, SENDER_LENGTH))
+            body.setSpan(StyleSpan(Typeface.BOLD), 0, body.length, 0)
+            body.append("\n")
         }
         val replyToId = message.replyToId
-        val body = if (replyToId == null) line else {
+        if (replyToId != null) {
             val quoted = messages.find { it.id == replyToId }?.let(::snippet) ?: "…"
-            SpannableStringBuilder("↪ $quoted\n").append(line)
+            val start = body.length
+            body.append("↪ $quoted\n")
+            body.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).textSecondary), start, body.length, 0)
+        }
+        val line = SpannableStringBuilder(text)
+        addCustomEmoji(line, message)
+        body.append(line)
+        // The media line in this row (stickers and GIFs beside their picture, media without a caption)
+        if (mediaInRow(message)) {
+            if (text.isNotEmpty()) body.append("\n")
+            val start = body.length
+            body.append(mediaLine(message))
+            body.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).media), start, body.length, 0)
+        }
+        // Bubbles: the time inside the box, on its own line at the right
+        if (inBubble(message)) {
+            val start = body.length
+            body.append("\n").append(timeColumn(message))
+            body.setSpan(AlignmentSpan.Standard(Layout.Alignment.ALIGN_OPPOSITE), start + 1, body.length, 0)
+            body.setSpan(RelativeSizeSpan(BUBBLE_TIME_SIZE), start + 1, body.length, 0)
+            body.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).textSecondary), start + 1, body.length, 0)
         }
         return withReactions(body, message.reactions)
-    }
-
-    // "14:05 Anna: " -> "14:05 Anna:" before a line break
-    private fun trimEnd(line: SpannableStringBuilder) {
-        while (line.isNotEmpty() && line[line.length - 1] == ' ') line.delete(line.length - 1, line.length)
     }
 
     // The media row under a message that has media: "🖼 Photo", "🎬 Video 0:45 · 12 MB", "🎤 Voice message
@@ -1551,7 +1811,7 @@ class ChatActivity : AppCompatActivity() {
     // "14:05 ☎ Missed call" in italics: the theme's accent when someone's call went unanswered,
     // else its quieter text color
     private fun formatCall(message: Message, call: CallInfo): CharSequence {
-        val line = SpannableString("${formatDate(message.date)} ${MessageFormat.call(this, call, message.out)}")
+        val line = SpannableString(MessageFormat.call(this, call, message.out))
         val p = Themes.current(this).palette(this)
         val color = if (MessageFormat.isUnanswered(call, message.out)) p.accent else p.textSecondary
         line.setSpan(ForegroundColorSpan(color), 0, line.length, 0)
@@ -1586,7 +1846,8 @@ class ChatActivity : AppCompatActivity() {
         return MessageFormat.snippet(text, SNIPPET_LENGTH)
     }
 
-    private fun formatDate(date: String) = MessageFormat.time(date)
+    // Only the time: the day separators say the day
+    private fun formatDate(date: String) = MessageFormat.clock(date)
 
     companion object {
         private const val EXTRA_CHAT_ID = "chat_id"
@@ -1599,6 +1860,18 @@ class ChatActivity : AppCompatActivity() {
         private const val REACTIONS_SIZE = 0.85f
         private const val REDRAW_DELAY_MS = 300L
         private const val PAGE_SIZE = 20
+        private const val RUN_GAP_MS = 10 * 60 * 1000L  // a longer pause starts a new run (the name again)
+        private const val BUBBLE_TIME_SIZE = 0.8f
+        private const val MEDIA_ACTIONS = 9  // the first MAIN_ACTIONS are the media's own actions
+        // The message menu's short list, in this order (when they apply); the rest is under "More…"
+        private val MAIN_ACTIONS = listOf(
+            R.string.action_view_photo, R.string.action_play_video, R.string.action_play_round, R.string.action_play,
+            R.string.action_stop, R.string.action_download_file, R.string.action_view_sticker, R.string.action_play_gif,
+            R.string.action_open_poll, R.string.action_reply, R.string.action_edit, R.string.action_forward,
+        )
+        private const val OLDER_ROW = -1  // "Load older messages…"
+        private const val DAY_ROW = -2  // a day separator
+        private const val WRITE_ROW = -3  // "✎ Write a message…"
         private const val MAX_SEARCH_PAGES = 10  // "Go to original" looks at most this far back
 
         // topic = null for an ordinary chat; otherwise one topic of a forum group

@@ -62,3 +62,83 @@ object MessageMenu {
             .also { Themer.apply(it) }
     }
 }
+
+// The message menu (since 2.0, docs/chat-screen-v2-plan.md): a row of reactions on top (Left/Right
+// picks, OK sets one or takes mine back, ＋ opens the full list), then a short list of actions. The
+// reactions may arrive after it opens (setReactions); without any (not loaded, none allowed, or the
+// message can't have them) there is no row. Up on the list's first entry goes to the row.
+class ReactionMenu(
+    private val context: Context,
+    title: String,
+    entries: List<String>,
+    private val mine: Set<String>,
+    private val onReact: (String) -> Unit,
+    private val onAllReactions: () -> Unit,
+    onPick: (Int) -> Unit,
+) {
+    private val strip = android.widget.LinearLayout(context).apply {
+        orientation = android.widget.LinearLayout.HORIZONTAL
+        gravity = android.view.Gravity.CENTER_HORIZONTAL
+        visibility = android.view.View.GONE
+    }
+    private val list = WrapListView(context).apply {
+        adapter = android.widget.ArrayAdapter(context, android.R.layout.simple_list_item_1, entries)
+        wrapsDown = true
+        onUpFromTop = { if (strip.childCount > 0) strip.getChildAt(0).requestFocus() else setSelection(count - 1) }
+    }
+    private val dialog: AlertDialog = AlertDialog.Builder(context)
+        .setTitle(title)
+        .setView(android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(strip)
+            addView(list)
+        })
+        .show()
+        .also { Themer.apply(it) }
+
+    init {
+        list.setOnItemClickListener { _, _, position, _ ->
+            dialog.dismiss()
+            onPick(position)
+        }
+        list.requestFocus()
+    }
+
+    // The chat's reactions, my most used first: the first few, then ＋ for all of them
+    fun setReactions(reactions: List<String>) {
+        if (!dialog.isShowing || reactions.isEmpty()) return
+        strip.removeAllViews()
+        val shown = (mine.filter { it in reactions } + reactions).distinct().take(SHOWN)
+        for (emoji in shown + PLUS) {
+            strip.addView(android.widget.TextView(context).apply {
+                text = emoji
+                textSize = 20f
+                setPadding(PAD, PAD / 2, PAD, PAD / 2)
+                isFocusable = true
+                isClickable = true
+                // Mine are underlined, so taking one back is clear
+                if (emoji in mine) paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+                setOnClickListener {
+                    dialog.dismiss()
+                    if (emoji == PLUS) onAllReactions() else onReact(emoji)
+                }
+                // Down goes into the list; Left/Right move along the row
+                setOnKeyListener { _, keyCode, event ->
+                    if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && event.action == android.view.KeyEvent.ACTION_DOWN) {
+                        list.requestFocus()
+                        list.setSelection(0)
+                        true
+                    } else false
+                }
+            })
+        }
+        strip.visibility = android.view.View.VISIBLE
+        Themer.apply(dialog)  // the new reactions get the focus frame
+    }
+
+    private companion object {
+        const val SHOWN = 5
+        const val PLUS = "＋"
+        const val PAD = 24
+    }
+}

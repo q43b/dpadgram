@@ -14,45 +14,67 @@
     android:paddingStart="?android:attr/listPreferredItemPaddingStart"
     android:paddingEnd="?android:attr/listPreferredItemPaddingEnd">
 
-    <!-- Only on media rows -->
-    <View
-        android:id="@+id/bar"
-        android:layout_width="4dp"
-        android:layout_height="match_parent"
-        android:layout_marginStart="12dp"
-        android:layout_marginEnd="8dp"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/text"
-        android:tag="theme:message"
-        android:layout_width="0dp"
+    <!-- Everything of the row; with the Bubbles chat style it becomes the message's box (MessageRowAdapter) -->
+    <LinearLayout
+        android:id="@+id/content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp"
-        android:textAppearance="?android:attr/textAppearanceListItemSmall" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-    <!-- A GIF playing (its message has the focus); the height follows the GIF's shape -->
-    <TextureView
-        android:id="@+id/gif"
-        android:layout_width="128dp"
-        android:layout_height="96dp"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="4dp"
-        android:visibility="gone" />
+        <!-- Only on media rows -->
+        <View
+            android:id="@+id/bar"
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="8dp"
+            android:visibility="gone" />
 
-    <!-- 96dp, as StickerLoader.CHAT_SIZE_DP; also a GIF's still picture -->
-    <ImageView
-        android:id="@+id/sticker"
-        android:layout_width="96dp"
-        android:layout_height="96dp"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="4dp"
-        android:importantForAccessibility="no"
-        android:scaleType="fitCenter"
-        android:visibility="gone" />
+        <TextView
+            android:id="@+id/text"
+            android:tag="theme:message"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:textAppearance="?android:attr/textAppearanceListItemSmall" />
+
+        <!-- The time column (since 2.0): "14:05 ✓✓ 📌", small, at the top right of a message row -->
+        <TextView
+            android:id="@+id/time"
+            android:tag="theme:secondary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:layout_marginStart="6dp"
+            android:paddingTop="5dp"
+            android:textSize="11sp"
+            android:singleLine="true"
+            android:visibility="gone" />
+
+        <!-- A GIF playing (its message has the focus); the height follows the GIF's shape -->
+        <TextureView
+            android:id="@+id/gif"
+            android:layout_width="128dp"
+            android:layout_height="96dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:visibility="gone" />
+
+        <!-- 96dp, as StickerLoader.CHAT_SIZE_DP; also a GIF's still picture -->
+        <ImageView
+            android:id="@+id/sticker"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+    </LinearLayout>
 
 </com.q43b.tgflip.MessageRowLayout>

@@ -161,6 +161,14 @@ class SettingsGroupActivity : AppCompatActivity() {
         val fromServer = SettingRow(getString(R.string.theme_server_row)) { ThemeMenu.fromServer(this, back) }
         return listOf(
             SettingRow(getString(R.string.setting_look, theme.name)) { ThemeMenu.pick(this, back) },
+            // How a chat's messages are drawn; a chat reads it when it opens
+            SettingRow(getString(R.string.setting_chat_style, getString(ChatStyle.load(this).label))) {
+                val styles = ChatStyle.Style.entries
+                MessageMenu.choose(this, getString(R.string.chat_style_title), styles.map { getString(it.label) }) { which ->
+                    ChatStyle.save(this, styles[which])
+                    saved()
+                }
+            },
             SettingRow(getString(R.string.setting_theme, lightDark)) {
                 MessageMenu.choose(this, getString(R.string.group_appearance_title),
                     ThemeSetting.choices.map { getString(it.second) }) { which ->

@@ -250,6 +250,34 @@ object Themer {
         }
     }
 
+    // A message box for the Bubbles chat style (ChatStyle): the theme's corner shape, outlined in the
+    // divider color (others') or the accent (mine), mine filled with a faint accent
+    fun bubble(context: Context, mine: Boolean): Drawable {
+        val theme = Themes.current(context)
+        return Bubble(context, theme, theme.palette(context), mine)
+    }
+
+    private class Bubble(context: Context, private val theme: Theme, private val p: Theme.Palette, private val mine: Boolean) : BaseDrawable() {
+        private val line = px(context, 1f).toFloat()
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        override fun draw(canvas: Canvas) {
+            val box = RectF(bounds)
+            paint.color = if (mine) p.accent else p.divider
+            canvas.drawPath(outline(theme, box, line * 2), paint)
+            paint.color = if (mine) Color.argb(36, Color.red(p.accent), Color.green(p.accent), Color.blue(p.accent))
+                .let { blend(p.background, it) } else p.background
+            canvas.drawPath(outline(theme, RectF(box).apply { inset(line, line) }, line * 2), paint)
+        }
+
+        // A faint color drawn over the background, as one opaque color
+        private fun blend(under: Int, over: Int): Int {
+            val a = Color.alpha(over) / 255f
+            fun mix(u: Int, o: Int) = (o * a + u * (1 - a)).toInt()
+            return Color.rgb(mix(Color.red(under), Color.red(over)), mix(Color.green(under), Color.green(over)), mix(Color.blue(under), Color.blue(over)))
+        }
+    }
+
     private class Divider(color: Int, private val dashed: Boolean) : BaseDrawable() {
         private val paint = Paint().apply { this.color = color }
 

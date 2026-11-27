@@ -7,17 +7,34 @@
     android:orientation="vertical"
     tools:context=".ChatActivity">
 
-    <include layout="@layout/connection_bar" />
-
-    <TextView
-        android:id="@+id/chat_title"
+    <!-- One header line (since 2.0): the chat's name, and the connection as a colored dot with the
+         mode on the right ("● Direct"); ConnectionBar.kt showConnectionDot. No separate connection bar here. -->
+    <LinearLayout
         android:tag="theme:title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="8dp"
-        android:singleLine="true"
-        android:ellipsize="end"
-        android:textStyle="bold" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/chat_title"
+            android:tag="theme:title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:padding="8dp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/connection"
+            android:tag="theme:bar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingEnd="8dp"
+            android:singleLine="true" />
+    </LinearLayout>
 
     <!-- The newest pinned message, fixed under the title (since 1.9.0); F2 > Pinned messages lists them all -->
     <TextView
@@ -48,6 +65,25 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
+    <!-- Inbox chat style (since 2.0): one message opened to read whole, in place of the list
+         (ChatActivity.openReader); Up/Down scroll, Left/Right go to the previous/next message -->
+    <ScrollView
+        android:id="@+id/reader"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/reader_text"
+            android:tag="theme:message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:textAppearance="?android:attr/textAppearanceListItemSmall" />
+    </ScrollView>
+
     <!-- Shown while replying or editing; Back cancels it -->
     <TextView
         android:id="@+id/compose_bar"
@@ -60,8 +96,10 @@
         android:textStyle="italic"
         android:visibility="gone" />
 
+    <!-- Hidden until "✎ Write a message…" (the list's last row) is chosen, or a reply or edit starts -->
     <EditText
         android:id="@+id/message_input"
+        android:visibility="gone"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:hint="@string/message_hint"

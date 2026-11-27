@@ -136,7 +136,7 @@ object Themes {
     private const val BUILT_IN = "themes/pixel"
     private const val KEY_THEME = "theme_id"
     private const val KEY_UI_SIZE = "ui_size"
-    val UI_SIZES = listOf(80, 90, 100, 115, 130)  // percent; Custom… takes any in UI_SIZE_RANGE
+    val UI_SIZES = listOf(50, 60, 70, 80, 90, 100, 115, 130)  // percent (50-70 since 2.0); Custom… takes any in UI_SIZE_RANGE
     val UI_SIZE_RANGE = 50..200
 
     @Volatile private var builtIn: Theme? = null

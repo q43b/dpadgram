@@ -20,6 +20,41 @@ object MessageFormat {
     // "Now" in the server's format, for messages shown before the server confirms them
     fun now(): String = serverDate.format(Date())
 
+    private val dayKeyFormat = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
+    private val dayFormat = SimpleDateFormat("EEE d MMM", Locale.getDefault())
+    private val dayYearFormat = SimpleDateFormat("EEE d MMM yyyy", Locale.getDefault())
+
+    private fun parse(date: String): Date? = try {
+        serverDate.parse(date.replace(Regex("\\.\\d+"), ""))
+    } catch (e: ParseException) {
+        null
+    }
+
+    // The moment as milliseconds (0 when it can't be read), for the gaps between messages
+    fun millis(date: String): Long = parse(date)?.time ?: 0L
+
+    // "14:05" whatever the day, for rows under a day separator
+    fun clock(date: String): String = parse(date)?.let(timeOnly::format).orEmpty()
+
+    // The day a message belongs to, to know where a new day starts (the phone's time zone)
+    fun dayKey(date: String): String = parse(date)?.let(dayKeyFormat::format).orEmpty()
+
+    // A day separator: "Today", "Yesterday", "Mon 24 Nov", "Mon 24 Nov 2025" in another year
+    fun dayLabel(context: Context, date: String): String {
+        val parsed = parse(date) ?: return ""
+        val now = java.util.Calendar.getInstance()
+        val then = java.util.Calendar.getInstance().apply { time = parsed }
+        val yesterday = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
+        fun same(a: java.util.Calendar, b: java.util.Calendar) =
+            a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) && a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
+        return when {
+            same(then, now) -> context.getString(R.string.day_today)
+            same(then, yesterday) -> context.getString(R.string.day_yesterday)
+            then.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) -> dayFormat.format(parsed)
+            else -> dayYearFormat.format(parsed)
+        }
+    }
+
     // "14:05" for today, "03.11 14:05" for older days, in the phone's time zone
     fun time(date: String): String {
         return try {

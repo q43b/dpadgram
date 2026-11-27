@@ -25,3 +25,27 @@ private fun TextView.show(text: Int, color: Int) {
     setText("${context.getString(text)} · $mode")
     setBackgroundColor(color)
 }
+
+// The chat screen's header (since 2.0): no bar, just "● Direct" on the right of the title, the dot in
+// the state's color from the palette (connecting / connected / offline), the words saying it when not
+// connected ("● Connecting · Direct")
+fun TextView.showConnectionDot(state: LiveConnection.Status) {
+    val p = Themes.current(context).palette(context)
+    when (state) {
+        LiveConnection.Status.CONNECTING -> dot(p.connecting, R.string.conn_connecting)
+        LiveConnection.Status.CONNECTED -> dot(p.connected, null)
+        LiveConnection.Status.OFFLINE -> dot(p.offline, R.string.conn_offline)
+    }
+}
+
+fun TextView.showNoServerDot() = dot(Themes.current(context).palette(context).offline, R.string.conn_no_server)
+
+private fun TextView.dot(color: Int, words: Int?) {
+    val mode = if (Profiles.current(context).direct) context.getString(R.string.conn_direct)
+    else context.getString(ServerSettings(context).getMode().shortLabel)
+    val line = android.text.SpannableStringBuilder("● ")
+    line.setSpan(android.text.style.ForegroundColorSpan(color), 0, 1, 0)
+    if (words != null) line.append(context.getString(words)).append(" · ")
+    line.append(mode)
+    text = line
+}
