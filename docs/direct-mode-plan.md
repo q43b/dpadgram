@@ -31,10 +31,19 @@ Telegram is blocked where the owner lives, so Direct mode needs a way through, s
 - **Any MTProto proxy** the user enters: server, port, secret (TDLib `proxyTypeMtproto`).
 - **SOCKS5** (server, port, optional user and password; TDLib `proxyTypeSocks5`): also the way in for
   a local proxy running on the phone.
-- **Later: an embedded tg-ws-proxy.** Someone has ported it to Android; it runs a local proxy that
-  carries Telegram's traffic over WebSocket. Embedded, the app would start it and point TDLib at it
-  on 127.0.0.1 (as SOCKS5, or whatever its port speaks: to check when we get to it). The proxy
-  settings are built so that this is one more choice in the same list, not a new mechanism.
+- **The built-in tg-ws-proxy** (done 2026-11-27): "tg-ws-proxy (built in)" in the proxy list. The core
+  of ihtfw/tg-ws-proxy-android (a Kotlin port of Flowseal/tg-ws-proxy, MIT) is copied into
+  `app/src/debug/java/org/flowseal/tgwsproxy/` (license and source commit next to it; its update checker
+  left out). `WsProxy.kt` starts it as a local MTProto proxy on 127.0.0.1:14430-14439 (not 1443, which a
+  standalone app may hold) with a fresh random secret, and `Tdlib.applyProxy` points TDLib at it ("dd" +
+  secret); it stops with TDLib or when another proxy is chosen. It reads the wanted data center from the
+  connection's obfuscated start and carries it over WebSocket to `kws<N>.web.telegram.org`, with fallbacks
+  (public Cloudflare relay domains, refreshed hourly from upstream's GitHub; then plain TCP). One change of
+  ours: `WsPool.connectNow` on a pool miss (TDLib's first connections came before the pool was filled and
+  went straight to the fallbacks, which hung for minutes where Cloudflare and TCP are blocked). Optional
+  DC:IP list (upstream's fix when media doesn't load). Picking it shows a plain notice (experimental,
+  third-party relays as a fallback, the media tip, credits). Worked on the Kyocera through the owner's
+  network: every connection over WebSocket, no fallback needed.
 - "No proxy" for places where Telegram isn't blocked.
 
 ## Steps
@@ -58,9 +67,11 @@ Telegram is blocked where the owner lives, so Direct mode needs a way through, s
 6. **Stickers** (done): still pictures (WebP), packs, favourites, sending; since 2026-11-27 animated and
    video stickers move, made on the phone by its own port of the server's module (see "Animated
    stickers on the phone" below).
-7. **Proxy settings**: done inside each Direct account's setup screen (MTProto, SOCKS5, none). Next:
-   the embedded tg-ws-proxy.
-8. **Release 2.0.**
+7. **Proxy settings** (done): inside each Direct account's setup screen (MTProto, SOCKS5, none, and
+   since 2026-11-27 the built-in tg-ws-proxy, see Proxies above).
+8. **Before the release** (owner, 2026-11-27): a reimagined chat screen, a new more neutral default
+   theme, then a new app icon.
+9. **Release 2.0.**
 
 ## Spike results (step 2, 2026-11-13)
 - The Kyocera is 32-bit ARM only (`armeabi-v7a`), 862 MB of RAM (a low-RAM device), 597 MB free in phone

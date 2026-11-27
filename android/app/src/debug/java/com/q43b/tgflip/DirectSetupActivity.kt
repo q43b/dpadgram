@@ -312,14 +312,44 @@ class DirectSetupActivity : AppCompatActivity() {
     }
 
     private fun askProxy() {
-        val kinds = listOf(getString(R.string.direct_proxy_none), getString(R.string.direct_proxy_mtproto), getString(R.string.direct_proxy_socks5))
+        val kinds = listOf(getString(R.string.direct_proxy_none), getString(R.string.direct_proxy_mtproto),
+            getString(R.string.direct_proxy_socks5), getString(R.string.direct_proxy_ws))
         MessageMenu.choose(this, getString(R.string.direct_proxy_title), kinds) { which ->
             when (which) {
                 0 -> saveProxy(DirectSettings.Proxy(DirectSettings.ProxyKind.NONE))
                 1 -> proxyFields(DirectSettings.ProxyKind.MTPROTO)
-                else -> proxyFields(DirectSettings.ProxyKind.SOCKS5)
+                2 -> proxyFields(DirectSettings.ProxyKind.SOCKS5)
+                else -> wsFields()
             }
         }
+    }
+
+    // The built-in tg-ws-proxy needs nothing; the optional field is which address each Telegram data
+    // center's WebSocket is reached through (its README's fix when photos or videos don't load: keep only
+    // "4:149.154.167.220", or clear it). Empty = the proxy's default.
+    private fun wsFields() {
+        val old = settings.proxy.takeIf { it.kind == DirectSettings.ProxyKind.WS }
+        val dcIps = EditText(this).apply {
+            setHint(R.string.direct_proxy_ws_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setText(old?.dcIps.orEmpty())
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.direct_proxy_ws)
+            .setMessage(R.string.direct_proxy_ws_message)
+            .setView(dcIps)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val text = dcIps.text.toString().trim()
+                try {
+                    WsProxy.check(text)
+                    saveProxy(DirectSettings.Proxy(DirectSettings.ProxyKind.WS, dcIps = text))
+                } catch (e: IllegalArgumentException) {
+                    Toast.makeText(this, getString(R.string.direct_proxy_ws_bad, e.message), Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+            .also { Themer.apply(it) }
     }
 
     // Server, port, and the secret (MTProto) or user and password (SOCKS5). A whole tg://proxy or

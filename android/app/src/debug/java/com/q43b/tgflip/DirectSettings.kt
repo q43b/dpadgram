@@ -15,7 +15,8 @@ import java.io.File
 class DirectSettings(private val context: Context, val profileId: String) {
     private val prefs = context.getSharedPreferences("direct_$profileId", Context.MODE_PRIVATE)
 
-    enum class ProxyKind { NONE, MTPROTO, SOCKS5 }
+    // WS: the built-in tg-ws-proxy (WsProxy), with an optional DC:IP list (dcIps, empty = its default)
+    enum class ProxyKind { NONE, MTPROTO, SOCKS5, WS }
 
     data class Proxy(
         val kind: ProxyKind,
@@ -24,17 +25,21 @@ class DirectSettings(private val context: Context, val profileId: String) {
         val secret: String = "",  // MTProto
         val user: String = "",  // SOCKS5
         val password: String = "",
+        val dcIps: String = "",  // WS
     ) {
+        // For WS this starts the built-in proxy (a socket is opened: not on the main thread)
         fun toTdlib(): TdApi.Proxy? = when (kind) {
             ProxyKind.NONE -> null
             ProxyKind.MTPROTO -> TdApi.Proxy(server, port, TdApi.ProxyTypeMtproto(secret))
             ProxyKind.SOCKS5 -> TdApi.Proxy(server, port, TdApi.ProxyTypeSocks5(user, password))
+            ProxyKind.WS -> WsProxy.ensure(dcIps)
         }
 
         fun describe() = when (kind) {
             ProxyKind.NONE -> null
             ProxyKind.MTPROTO -> "MTProto $server:$port"
             ProxyKind.SOCKS5 -> "SOCKS5 $server:$port"
+            ProxyKind.WS -> "tg-ws-proxy (built in)"
         }
     }
 
@@ -56,10 +61,12 @@ class DirectSettings(private val context: Context, val profileId: String) {
             prefs.getString("proxy_secret", "").orEmpty(),
             prefs.getString("proxy_user", "").orEmpty(),
             prefs.getString("proxy_password", "").orEmpty(),
+            prefs.getString("proxy_dc_ips", "").orEmpty(),
         )
         set(p) = prefs.edit()
             .putString("proxy_kind", p.kind.name).putString("proxy_server", p.server).putInt("proxy_port", p.port)
             .putString("proxy_secret", p.secret).putString("proxy_user", p.user).putString("proxy_password", p.password)
+            .putString("proxy_dc_ips", p.dcIps)
             .apply()
 
     // Media on the SD card when there is one, unless the user chose phone memory

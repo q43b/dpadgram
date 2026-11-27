@@ -44,6 +44,10 @@
     <string name="direct_proxy_none">none</string>
     <string name="direct_proxy_mtproto">MTProto proxy</string>
     <string name="direct_proxy_socks5">SOCKS5 proxy</string>
+    <string name="direct_proxy_ws">tg-ws-proxy (built in)</string>
+    <string name="direct_proxy_ws_message">The app runs a small proxy of its own that carries Telegram through Telegram\'s web servers, so it looks like ordinary web browsing. There is nothing to fill in and no proxy server to find.\n\nGood to know:\n• It is experimental and may be slower than a regular proxy.\n• If that way is blocked, it tries public relays run by other people (on Cloudflare), then a direct connection. Your messages stay encrypted on the way either way.\n• If photos or videos don\'t load, write only 4:149.154.167.220 below, or leave it empty.\n\nBased on tg-ws-proxy by Flowseal and its Android port by ihtfw (MIT license).</string>
+    <string name="direct_proxy_ws_hint">Data centers (optional), e.g. 2:149.154.167.220, 4:149.154.167.220</string>
+    <string name="direct_proxy_ws_bad">Not a valid list: %1$s</string>
     <string name="direct_proxy_server_hint">Server (or a whole tg://proxy link)</string>
     <string name="direct_proxy_secret_hint">Secret</string>
     <string name="direct_proxy_user_hint">User (optional)</string>

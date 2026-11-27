@@ -1,0 +1,17 @@
+# tg-ws-proxy core (third-party, MIT)
+
+The `proxy/` package is copied unchanged from ihtfw/tg-ws-proxy-android
+(https://github.com/ihtfw/tg-ws-proxy-android, commit 9603b85b3dcc3c6aa91947e12b9764beb7c1219d,
+2026-11-16), a Kotlin port of Flowseal/tg-ws-proxy (https://github.com/Flowseal/tg-ws-proxy).
+MIT license: see LICENSE next to this file. Left out: its update checker (`UpdateCheck.kt`) and
+the app around it (Compose screens, service).
+
+Changed here (marked "TG Flip" in the code): `WsPool.connectNow`, used by `ProxyServer` on a pool
+miss, so a connection that comes while the pool is still filling opens its own WebSocket instead
+of going straight to the fallbacks (which hung for minutes where Cloudflare and TCP are blocked).
+Keep these when updating.
+
+TG Flip runs it inside the app for Direct mode accounts that choose "tg-ws-proxy"
+(`com.q43b.tgflip.WsProxy`): a local MTProto proxy on 127.0.0.1 that TDLib connects to, and which
+carries the traffic to Telegram over WebSocket. To update it, copy the newer `proxy/` folder over
+this one and note the commit here.

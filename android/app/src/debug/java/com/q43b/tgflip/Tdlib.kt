@@ -98,6 +98,7 @@ object Tdlib {
         profileId = null
         closing++
         c.send(TdApi.Close()) {}
+        WsProxy.stop()  // the built-in proxy only runs while TDLib uses it
         auth = null
         connection = null
         changed()
@@ -207,12 +208,19 @@ object Tdlib {
     private var appContext: Context? = null
     private fun startAgain(id: String) = appContext?.let { start(it, id) }
 
-    // The proxy TDLib uses from now on: the old ones removed, the new one added and on (or none)
+    // The proxy TDLib uses from now on: the old ones removed, the new one added and on (or none).
+    // The built-in tg-ws-proxy starts here (on TDLib's thread), or stops when another one is chosen.
     fun applyProxy(proxy: DirectSettings.Proxy) {
         val c = client ?: return
         c.send(TdApi.GetProxies()) { r ->
             (r as? TdApi.AddedProxies)?.proxies?.forEach { c.send(TdApi.RemoveProxy(it.id)) {} }
-            val p = proxy.toTdlib()
+            if (proxy.kind != DirectSettings.ProxyKind.WS) WsProxy.stop()
+            val p = try {
+                proxy.toTdlib()
+            } catch (e: Exception) {
+                main.post { lastError = "The built-in proxy couldn't start: ${e.message}"; errorCount++; changed() }
+                return@send
+            }
             if (p == null) c.send(TdApi.DisableProxy()) {}
             else c.send(TdApi.AddProxy(p, true, "TG Flip")) { a ->
                 if (a is TdApi.Error) main.post { lastError = a.message; errorCount++; changed() }
