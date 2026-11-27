@@ -39,7 +39,7 @@ object ThemeInstaller {
         }
         val id = json.optString("id")
         if (!ID.matches(id)) throw ThemeException(context.getString(R.string.theme_error_id))
-        if (id == Themes.builtIn(context).id) throw ThemeException(context.getString(R.string.theme_error_built_in))
+        if (Themes.isBuiltInId(context, id)) throw ThemeException(context.getString(R.string.theme_error_built_in))
 
         val folder = Themes.folder(context)
         val fresh = File(folder, "$id.new")

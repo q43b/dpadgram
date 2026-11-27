@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "id": "slate",
+  "name": "Slate",
+  "version": "1.0.0",
+  "author": "q43b",
+  "palettes": {
+    "light": {
+      "background": "#FFFFFF",
+      "text": "#1F2328",
+      "text_secondary": "#6A737D",
+      "bar": "#2F363D",
+      "bar_text": "#F6F8FA",
+      "focus": "#DDE7F3",
+      "focus_outline": "#3B6EA8",
+      "divider": "#E5E8EB",
+      "accent": "#3B6EA8",
+      "media": "#3B6EA8",
+      "connecting": "#6A737D",
+      "connected": "#2E8540",
+      "offline": "#C62828"
+    },
+    "dark": {
+      "background": "#16191D",
+      "text": "#E3E6EA",
+      "text_secondary": "#8B949E",
+      "bar": "#262B31",
+      "bar_text": "#E3E6EA",
+      "focus": "#22344A",
+      "focus_outline": "#6FA0D8",
+      "divider": "#2A3037",
+      "accent": "#6FA0D8",
+      "media": "#6FA0D8",
+      "connecting": "#4A525C",
+      "connected": "#2E8540",
+      "offline": "#B42323"
+    }
+  },
+  "shapes": {
+    "focus": "frame",
+    "corners": "square",
+    "outline_dp": 2,
+    "divider": "solid",
+    "divider_dp": 1,
+    "active_tab": "box"
+  },
+  "sizes": {
+    "text_sp": 16,
+    "small_sp": 13,
+    "title_sp": 17,
+    "row_padding_dp": 6
+  },
+  "fonts": {
+    "frame": null,
+    "text": null
+  }
+}

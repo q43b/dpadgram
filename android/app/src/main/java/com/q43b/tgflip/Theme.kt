@@ -12,7 +12,7 @@ import java.io.File
 // A theme (docs/themes-plan.md): data only, never code. theme.json fills in colors and sizes
 // and picks among the shapes the app knows how to draw (Themer paints the screens from it).
 // Format 1 only ever grows: unknown keys are ignored, missing ones come from `base` (for
-// downloaded themes, the built-in Pixel theme), so a theme made for a newer app still works.
+// downloaded themes, the built-in themes), so a theme made for a newer app still works.
 class Theme(
     val id: String,
     val name: String,
@@ -128,40 +128,49 @@ class Theme(
     }
 }
 
-// The theme in use, and the UI size. The built-in Pixel theme lives in assets/themes/pixel/;
-// installed themes (ThemeInstaller: from a file, or from a server's themes_host module) in
-// filesDir/themes/<id>/, the same folder format. A chosen theme that's gone or broken falls
-// back to the built-in one.
+// The theme in use, and the UI size. The built-in themes live in assets/themes/<id>/: Slate, the
+// default since 2.0 (neutral, the phone's own font), and Pixel (the default before); installed themes
+// (ThemeInstaller: from a file, or from a server's themes_host module) in filesDir/themes/<id>/, the
+// same folder format. A theme never chosen, or a chosen one that's gone or broken, is Slate.
 object Themes {
-    private const val BUILT_IN = "themes/pixel"
+    private val BUILT_INS = listOf("slate", "pixel")  // the first is the default, and every theme's base
     private const val KEY_THEME = "theme_id"
     private const val KEY_UI_SIZE = "ui_size"
     val UI_SIZES = listOf(50, 60, 70, 80, 90, 100, 115, 130)  // percent (50-70 since 2.0); Custom… takes any in UI_SIZE_RANGE
     val UI_SIZE_RANGE = 50..200
 
-    @Volatile private var builtIn: Theme? = null
+    @Volatile private var builtIns: List<Theme>? = null
     @Volatile private var chosen: Theme? = null
 
     fun current(context: Context): Theme = chosen ?: synchronized(this) {
         chosen ?: run {
             val app = context.applicationContext
             val id = prefs(app).getString(KEY_THEME, null)
-            (if (id == null || id == builtIn(app).id) null else load(app, id)) ?: builtIn(app)
+            builtIns(app).firstOrNull { it.id == id } ?: id?.let { load(app, it) } ?: builtIn(app)
         }.also { chosen = it }
     }
 
-    fun builtIn(context: Context): Theme = builtIn ?: synchronized(this) {
-        builtIn ?: loadBuiltIn(context.applicationContext).also { builtIn = it }
+    // The default (Slate): what a theme leaves out comes from it
+    fun builtIn(context: Context): Theme = builtIns(context).first()
+
+    fun builtIns(context: Context): List<Theme> = builtIns ?: synchronized(this) {
+        builtIns ?: run {
+            val app = context.applicationContext
+            val default = loadBuiltIn(app, BUILT_INS.first(), base = null)
+            listOf(default) + BUILT_INS.drop(1).map { loadBuiltIn(app, it, base = default) }
+        }.also { builtIns = it }
     }
 
-    // The built-in theme first, then the installed ones by name
+    // The built-in themes first, then the installed ones by name
     fun all(context: Context): List<Theme> {
         val installed = folder(context).listFiles()?.filter { it.isDirectory && !it.name.endsWith(".new") }
             ?.mapNotNull { load(context, it.name) }.orEmpty()
-        return listOf(builtIn(context)) + installed.sortedBy { it.name.lowercase() }
+        return builtIns(context) + installed.filter { theme -> builtIns(context).none { it.id == theme.id } }.sortedBy { it.name.lowercase() }
     }
 
-    fun isBuiltIn(context: Context, theme: Theme) = theme.id == builtIn(context).id
+    fun isBuiltIn(context: Context, theme: Theme) = isBuiltInId(context, theme.id)
+
+    fun isBuiltInId(context: Context, id: String) = builtIns(context).any { it.id == id }
 
     fun choose(context: Context, id: String) {
         prefs(context).edit().putString(KEY_THEME, id).apply()
@@ -177,7 +186,7 @@ object Themes {
     // Where installed themes are kept: filesDir/themes/<id>/
     fun folder(context: Context) = File(context.filesDir, "themes")
 
-    // An installed theme, on top of the built-in one (keys it leaves out come from Pixel);
+    // An installed theme, on top of the built-in one (keys it leaves out come from Slate);
     // null when it's missing or broken
     fun load(context: Context, id: String): Theme? {
         val dir = File(folder(context), id)
@@ -197,11 +206,12 @@ object Themes {
         }
     }
 
-    private fun loadBuiltIn(context: Context): Theme {
-        val json = context.assets.open("$BUILT_IN/theme.json").bufferedReader().use { it.readText() }
-        return Theme.parse(JSONObject(json), base = null) { path ->
+    private fun loadBuiltIn(context: Context, id: String, base: Theme?): Theme {
+        val folder = "themes/$id"
+        val json = context.assets.open("$folder/theme.json").bufferedReader().use { it.readText() }
+        return Theme.parse(JSONObject(json), base) { path ->
             try {
-                Typeface.createFromAsset(context.assets, "$BUILT_IN/$path")
+                Typeface.createFromAsset(context.assets, "$folder/$path")
             } catch (e: RuntimeException) {
                 null
             }
