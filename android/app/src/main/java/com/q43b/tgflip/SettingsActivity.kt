@@ -14,12 +14,13 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
-// The settings screen: a list of setting groups (Network, Appearance, Media and Cache,
-// QoL, Advanced); OK opens a group's own screen (SettingsGroupActivity).
+// The settings screen: the setting groups (since 2.0: Account and connection, Look, Chats, Stickers,
+// Storage, This phone), numbered, each with a line saying what is set in it; OK or its number key opens
+// the group's own screen (SettingsGroupActivity).
 // Opened with Right from the chat list, like swiping open the official app's side menu;
 // Left or Back closes it. New settings go into their group in SettingsGroupActivity.
 class SettingsActivity : AppCompatActivity() {
-    private lateinit var adapter: ArrayAdapter<String>
+    private lateinit var adapter: ArrayAdapter<CharSequence>
     private lateinit var version: TextView
     private lateinit var softKeys: SoftKeyBar
 
@@ -74,12 +75,20 @@ class SettingsActivity : AppCompatActivity() {
     // which leads on to Under the hood
     override fun onResume() {
         super.onResume()
+        adapter.clear()
+        adapter.addAll(rows())  // the summaries follow changes made in the groups
         showSettingsDot()
         version.text = AdminMessages.withDot(this,
             getString(R.string.app_version, BuildConfig.VERSION_NAME, BuildConfig.CODENAME))
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // 1-6 open a group at once
+        val number = event.keyCode - KeyEvent.KEYCODE_1
+        if (event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 && number in SettingsGroupActivity.Group.entries.indices) {
+            if (event.action == KeyEvent.ACTION_UP) open(number)
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
             if (event.action == KeyEvent.ACTION_UP) finish()
             return true
@@ -102,8 +111,33 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    // The groups, in the order of SettingsGroupActivity.Group; each opens its own screen
-    private fun rows(): List<String> = SettingsGroupActivity.Group.entries.map { getString(it.row) }
+    // The groups, in the order of SettingsGroupActivity.Group: "1 👤 Account and connection" and, smaller
+    // under it, what is set there now
+    private fun rows(): List<CharSequence> = SettingsGroupActivity.Group.entries.mapIndexed { i, group ->
+        val row = android.text.SpannableStringBuilder("${i + 1} ${group.icon} ${getString(group.title)}\n")
+        val start = row.length
+        row.append(summary(group))
+        row.setSpan(android.text.style.RelativeSizeSpan(0.8f), start, row.length, 0)
+        row.setSpan(android.text.style.ForegroundColorSpan(Themes.current(this).palette(this).textSecondary), start, row.length, 0)
+        row
+    }
+
+    private fun summary(group: SettingsGroupActivity.Group): String = when (group) {
+        SettingsGroupActivity.Group.ACCOUNT -> {
+            val profile = Profiles.current(this)
+            val how = if (profile.direct) getString(R.string.conn_direct) else getString(ServerSettings(this).getMode().label)
+            "${profile.name} · $how"
+        }
+        SettingsGroupActivity.Group.LOOK ->
+            "${Themes.current(this).name} · ${getString(ChatStyle.load(this).label)} · ${Themes.uiSize(this)}%"
+        SettingsGroupActivity.Group.CHATS -> getString(R.string.setting_quick_phrases, QuickPhrases(this).load().size)
+        SettingsGroupActivity.Group.STICKERS -> getString(StickerSetting.mode(this).label) +
+            if (StickerPrefetch.mode(this) != StickerPrefetch.Mode.OFF) " · " + getString(R.string.summary_ready_in_advance) else ""
+        SettingsGroupActivity.Group.STORAGE -> getString(R.string.summary_storage,
+            CacheMenu.daysLabel(this, MediaCache.keepDays(this)), CacheMenu.mbLabel(this, MediaCache.maxMb(this)))
+        SettingsGroupActivity.Group.PHONE -> getString(R.string.setting_feature_phone,
+            getString(if (SoftKeySetting.isOn(this)) R.string.on else R.string.off))
+    }
 
     private fun open(position: Int) =
         SettingsGroupActivity.start(this, SettingsGroupActivity.Group.entries[position])

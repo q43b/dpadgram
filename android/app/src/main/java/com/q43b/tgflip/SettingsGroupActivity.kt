@@ -34,12 +34,14 @@ class SettingRow(val label: String, val open: () -> Unit)
 // Left or Back goes back to Settings. New settings: add a row to their group's rows.
 class SettingsGroupActivity : AppCompatActivity() {
     // row = its line in Settings, title = its screen's title
-    enum class Group(@StringRes val row: Int, @StringRes val title: Int) {
-        NETWORK(R.string.group_network, R.string.group_network_title),
-        APPEARANCE(R.string.group_appearance, R.string.group_appearance_title),
-        MEDIA_CACHE(R.string.group_media_cache, R.string.group_media_cache_title),
-        QOL(R.string.group_qol, R.string.group_qol_title),
-        ADVANCED(R.string.group_advanced, R.string.group_advanced_title),
+    // Since 2.0 (docs/menus-v2-mockups.html) one group per task, in this order (Settings numbers them 1-6)
+    enum class Group(val icon: String, @StringRes val title: Int) {
+        ACCOUNT("👤", R.string.group_account_title),
+        LOOK("🎨", R.string.group_look_title),
+        CHATS("💬", R.string.group_chats_title),
+        STICKERS("🏷", R.string.group_stickers_title),
+        STORAGE("💾", R.string.group_storage_title),
+        PHONE("📱", R.string.group_phone_title),
     }
 
     private lateinit var group: Group
@@ -85,7 +87,7 @@ class SettingsGroupActivity : AppCompatActivity() {
 
     private fun refresh() {
         showRows()
-        if (group == Group.APPEARANCE) {
+        if (group == Group.LOOK) {
             // "Get themes from the server" only where it can work; quietly nothing otherwise
             lifecycleScope.launch {
                 serverThemes = try {
@@ -97,7 +99,7 @@ class SettingsGroupActivity : AppCompatActivity() {
                 showRows()
             }
         }
-        if (group == Group.MEDIA_CACHE) {
+        if (group == Group.STORAGE) {
             lifecycleScope.launch {
                 cacheBytes = withContext(Dispatchers.IO) { MediaCache.sizeBytes(this@SettingsGroupActivity) }
                 stickerBytes = withContext(Dispatchers.IO) { MediaCache.stickerBytes(this@SettingsGroupActivity) }
@@ -108,11 +110,12 @@ class SettingsGroupActivity : AppCompatActivity() {
 
     private fun showRows() {
         rows = when (group) {
-            Group.NETWORK -> networkRows()
-            Group.APPEARANCE -> appearanceRows()
-            Group.MEDIA_CACHE -> stickerRows() + CacheMenu.rows(this, cacheBytes, stickerBytes, ::refresh)
-            Group.QOL -> qolRows()
-            Group.ADVANCED -> advancedRows()
+            Group.ACCOUNT -> networkRows()
+            Group.LOOK -> appearanceRows()
+            Group.CHATS -> qolRows()
+            Group.STICKERS -> stickerRows()
+            Group.STORAGE -> CacheMenu.rows(this, cacheBytes, stickerBytes, ::refresh)
+            Group.PHONE -> advancedRows()
         }
         adapter.clear()
         adapter.addAll(rows.map { it.label })
@@ -123,7 +126,7 @@ class SettingsGroupActivity : AppCompatActivity() {
     private fun networkRows(): List<SettingRow> {
         val modes = ConnectionMode.entries
         val mode = SettingRow(getString(R.string.setting_mode, getString(settings.getMode().label))) {
-            MessageMenu.choose(this, getString(R.string.group_network_title), modes.map { getString(it.label) }) {
+            MessageMenu.choose(this, getString(R.string.group_account_title), modes.map { getString(it.label) }) {
                 val chosen = modes[it]
                 settings.saveMode(chosen)
                 saved()
@@ -157,23 +160,23 @@ class SettingsGroupActivity : AppCompatActivity() {
         val lightDark = getString(ThemeSetting.label(ThemeSetting.load(this)))
         val theme = Themes.current(this)
         // After a theme change the app starts over and comes back here
-        val back = listOf(Intent(this, SettingsActivity::class.java), intentFor(this, Group.APPEARANCE))
+        val back = listOf(Intent(this, SettingsActivity::class.java), intentFor(this, Group.LOOK))
         val fromServer = SettingRow(getString(R.string.theme_server_row)) { ThemeMenu.fromServer(this, back) }
         return listOf(
             SettingRow(getString(R.string.setting_look, theme.name)) { ThemeMenu.pick(this, back) },
+            SettingRow(getString(R.string.setting_theme, lightDark)) {
+                MessageMenu.choose(this, getString(R.string.group_look_title),
+                    ThemeSetting.choices.map { getString(it.second) }) { which ->
+                    // Android redraws this screen in the new theme, which also refreshes the rows
+                    ThemeSetting.save(this, ThemeSetting.choices[which].first)
+                }
+            },
             // How a chat's messages are drawn; a chat reads it when it opens
             SettingRow(getString(R.string.setting_chat_style, getString(ChatStyle.load(this).label))) {
                 val styles = ChatStyle.Style.entries
                 MessageMenu.choose(this, getString(R.string.chat_style_title), styles.map { getString(it.label) }) { which ->
                     ChatStyle.save(this, styles[which])
                     saved()
-                }
-            },
-            SettingRow(getString(R.string.setting_theme, lightDark)) {
-                MessageMenu.choose(this, getString(R.string.group_appearance_title),
-                    ThemeSetting.choices.map { getString(it.second) }) { which ->
-                    // Android redraws this screen in the new theme, which also refreshes the rows
-                    ThemeSetting.save(this, ThemeSetting.choices[which].first)
                 }
             },
             // Every size in the theme times this: smaller fits more on the screen
@@ -215,7 +218,6 @@ class SettingsGroupActivity : AppCompatActivity() {
     // animated_stickers (asked when chosen), or for a Direct mode account the phone's own converter. "Only chosen packs" isn't built yet: it says so.
     private fun stickerRows(): List<SettingRow> {
         val mode = StickerSetting.mode(this)
-        val packs = StickerSetting.packs(this)
         // Only with Animated: which stickers of an open pack play
         val pickerAll = if (mode == StickerSetting.Mode.ANIMATED) listOf(
             SettingRow(getString(R.string.setting_picker_all,
@@ -254,14 +256,6 @@ class SettingsGroupActivity : AppCompatActivity() {
                     } else {
                         StickerSetting.saveMode(this, modes[which])
                         saved()
-                    }
-                }
-            },
-            SettingRow(getString(R.string.setting_sticker_packs, getString(packs.label))) {
-                val choices = StickerSetting.Packs.entries
-                MessageMenu.choose(this, getString(R.string.sticker_packs_title), choices.map { getString(it.label) }) { which ->
-                    if (choices[which] == StickerSetting.Packs.CHOSEN) {
-                        Toast.makeText(this, R.string.coming_later, Toast.LENGTH_SHORT).show()
                     }
                 }
             },

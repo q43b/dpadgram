@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings and 3x3 menus mockups</title>
+<style>
+  :root { --bg:#fff; --text:#1F2328; --sec:#6A737D; --bar:#2F363D; --bartext:#F6F8FA; --focus:#DDE7F3; --line:#3B6EA8; --div:#E5E8EB; --page:#eceae5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16191D; --text:#E3E6EA; --sec:#8B949E; --bar:#262B31; --bartext:#E3E6EA; --focus:#22344A; --line:#6FA0D8; --div:#2A3037; --page:#101214; } }
+  body { margin:0; padding:20px 16px 48px; background:var(--page); color:var(--text); font-family:system-ui,sans-serif; }
+  h1 { font-size:21px; font-weight:600; margin:0 0 6px; }
+  h2 { font-size:17px; font-weight:600; margin:32px 0 4px; }
+  p, li { font-size:14px; line-height:1.5; max-width:820px; }
+  .note { color:var(--sec); }
+  .row { display:flex; flex-wrap:wrap; gap:16px; margin-top:8px; }
+  .col { width:232px; }
+  .cap { font-size:12.5px; color:var(--sec); margin:6px 2px 0; line-height:1.4; }
+  .screen { background:var(--bg); border:1px solid #9995; border-radius:6px; height:400px; display:flex; flex-direction:column; overflow:hidden; font-size:13px; line-height:1.35; position:relative; }
+  .title { background:var(--bar); color:var(--bartext); padding:6px 8px; font-weight:600; }
+  .r { padding:6px 8px; border-bottom:1px solid var(--div); }
+  .r small { color:var(--sec); display:block; font-size:11px; }
+  .f { background:var(--focus); outline:2px solid var(--line); outline-offset:-2px; }
+  .sep { padding:5px 8px 2px; font-size:11px; color:var(--sec); text-transform:uppercase; letter-spacing:.04em; }
+  .dim { opacity:.35; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:6px; }
+  .cell { border:1px solid var(--div); height:62px; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; font-size:11.5px; text-align:center; }
+  .cell b { font-size:20px; font-weight:400; line-height:1.1; }
+  .cell i { position:absolute; left:4px; top:2px; font-style:normal; font-size:10px; color:var(--sec); }
+  .cell.f i { color:var(--line); }
+  .pop { position:absolute; left:6px; right:6px; bottom:6px; background:var(--bg); border:2px solid var(--text); }
+  .pop .h { padding:4px 8px; font-weight:600; border-bottom:1px solid var(--div); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .dimbg { opacity:.3; }
+  table { border-collapse:collapse; font-size:13px; margin-top:8px; }
+  td, th { border:1px solid #9996; padding:4px 8px; text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+<h1>Settings regrouped, and 3×3 menus</h1>
+<p class="note">Sketches in the Slate theme. Nothing is built yet.</p>
+
+<h2>Settings: six groups by what you're doing</h2>
+<p>Today's groups mix things (sticker looks sit with cache limits; "QoL" holds one row; "Advanced" two). Proposed: one group per task, each opened with its number key too (1-6).</p>
+<div class="row">
+  <div class="col"><div class="screen">
+    <div class="title">Settings</div>
+    <div class="r f">1 👤 Account and connection<small>Direct · Anna</small></div>
+    <div class="r">2 🎨 Look<small>Slate · Tidy list · 100%</small></div>
+    <div class="r">3 💬 Chats<small>Quick phrases</small></div>
+    <div class="r">4 🏷 Stickers<small>Animated · ready in advance</small></div>
+    <div class="r">5 💾 Storage<small>Media 23 MB · stickers 8 MB</small></div>
+    <div class="r">6 📱 This phone<small>Feature phone keys: on</small></div>
+    <div class="r" style="margin-top:auto;color:var(--sec);border:0">TG Flip 2.0.0 "Melted"</div>
+  </div><div class="cap">Top level: each group says what's inside it now, under its name.</div></div>
+  <div class="col"><div class="screen">
+    <div class="title">Account and connection</div>
+    <div class="r f">Account: Anna (Direct)</div>
+    <div class="sep">Server mode accounts</div>
+    <div class="r">Connection: Local network</div>
+    <div class="r">Local network: 192.168.31.5:9436</div>
+    <div class="r">VPN: not set</div>
+    <div class="r">Public internet: not set</div>
+    <div class="sep">Direct mode accounts</div>
+    <div class="r">Direct mode settings and login…</div>
+  </div><div class="cap">Only the rows for the current account's kind show; the headers are just to explain here.</div></div>
+  <div class="col"><div class="screen">
+    <div class="title">Storage</div>
+    <div class="r">Keep media: 1 month</div>
+    <div class="r">Media limit: 50 MB</div>
+    <div class="r f">Clear media cache (23 MB)</div>
+    <div class="r">Separate sticker cache: on</div>
+    <div class="r">Keep stickers: 3 months</div>
+    <div class="r">Sticker limit: 20 MB</div>
+    <div class="r">Clear sticker cache (8 MB)</div>
+    <div class="r">⚠ Delete all saved data</div>
+  </div><div class="cap">Storage: limits first, then clearing; the dangerous one last.</div></div>
+</div>
+<table>
+  <tr><th>Group</th><th>Rows, in order</th></tr>
+  <tr><td>1 Account and connection</td><td>Account · Connection mode · a row per mode's server (Server) · Direct mode settings and login (Direct)</td></tr>
+  <tr><td>2 Look</td><td>Theme · Light or dark · Chat style · UI size · Get themes from the server (when it has some)</td></tr>
+  <tr><td>3 Chats</td><td>Quick phrases (room for more chat options later)</td></tr>
+  <tr><td>4 Stickers</td><td>Stickers (data saver / still / animated) · Sticker pack screen (animated) · Get stickers ready in advance · Choose packs (chosen) — the "Only chosen packs, coming later" row goes until it exists</td></tr>
+  <tr><td>5 Storage</td><td>Keep media · Media limit · Clear media cache · Separate sticker cache · Keep stickers · Sticker limit · Clear sticker cache · ⚠ Delete all saved data</td></tr>
+  <tr><td>6 This phone</td><td>Running on a supported feature phone · Voice for Android 7–9</td></tr>
+</table>
+
+<h2>3×3 menus: one key per action</h2>
+<p>The menus you act in (not the lists where you pick a value) become a 3×3 grid, the same shape as the keypad: <b>press 1-9 to pick at once</b>, or move with the d-pad and OK. Every action has a <b>fixed place</b>, so after a while your thumb knows it; one that doesn't apply to this message stays in its place, greyed out, instead of shifting the others.</p>
+<div class="row">
+  <div class="col"><div class="screen">
+    <div class="title dimbg">Study group</div>
+    <div class="pop">
+      <div class="h">Mia: see you Friday</div>
+      <div class="grid">
+        <div class="cell f"><i>1</i><b>↩</b>Reply</div>
+        <div class="cell"><i>2</i><b>😀</b>React</div>
+        <div class="cell"><i>3</i><b>➦</b>Forward</div>
+        <div class="cell dim"><i>4</i><b>▶</b>Open</div>
+        <div class="cell"><i>5</i><b>📋</b>Copy</div>
+        <div class="cell dim"><i>6</i><b>✎</b>Edit</div>
+        <div class="cell"><i>7</i><b>📌</b>Pin</div>
+        <div class="cell"><i>8</i><b>🗑</b>Delete</div>
+        <div class="cell"><i>9</i><b>⋯</b>More</div>
+      </div>
+    </div>
+  </div><div class="cap">Message menu (OK on a message). Top row: what you do most. Middle: the message itself (open its media, copy, edit mine). Bottom: rarer and careful ones, Delete away from Reply. "More" lists the rest (profile, go to original, who read it, the sticker's pack…).</div></div>
+  <div class="col"><div class="screen">
+    <div class="title dimbg">Study group</div>
+    <div class="pop">
+      <div class="h">React</div>
+      <div class="grid">
+        <div class="cell f"><i>1</i><b>👍</b></div>
+        <div class="cell"><i>2</i><b>❤</b></div>
+        <div class="cell"><i>3</i><b>😂</b></div>
+        <div class="cell"><i>4</i><b>🔥</b></div>
+        <div class="cell"><i>5</i><b>😮</b></div>
+        <div class="cell"><i>6</i><b>😢</b></div>
+        <div class="cell"><i>7</i><b>🎉</b></div>
+        <div class="cell"><i>8</i><b>🙏</b></div>
+        <div class="cell"><i>9</i><b>＋</b>All</div>
+      </div>
+    </div>
+  </div><div class="cap">React (2, then a number): the chat's eight most used reactions, mine framed (picking it again takes it back); 9 for the full list. So a 👍 is "OK, 2, 1".</div></div>
+  <div class="col"><div class="screen">
+    <div class="title dimbg">Study group</div>
+    <div class="pop">
+      <div class="h">Menu</div>
+      <div class="grid">
+        <div class="cell f"><i>1</i><b>🖼</b>Photo</div>
+        <div class="cell"><i>2</i><b>🎬</b>Video</div>
+        <div class="cell"><i>3</i><b>📄</b>File</div>
+        <div class="cell"><i>4</i><b>🎤</b>Voice</div>
+        <div class="cell"><i>5</i><b>🏷</b>Sticker</div>
+        <div class="cell"><i>6</i><b>💬</b>Phrase</div>
+        <div class="cell"><i>7</i><b>📌</b>Pinned</div>
+        <div class="cell dim"><i>8</i><b>📦</b>Its pack</div>
+        <div class="cell"><i>9</i><b>👥</b>Info</div>
+      </div>
+    </div>
+  </div><div class="cap">F2 menu. Top row: send a picture, video or file; middle: voice, sticker, a quick phrase; bottom: the chat's pinned messages, the highlighted sticker's pack, and the chat's info (group or profile, which today only Right opens).</div></div>
+</div>
+<p>Also as grids: the photo viewer's F2 menu (Zoom, Move, Rotate, Download…). Lists stay where you choose a value or a chat (Light or dark, Forward to…, folders), since those can be long.</p>
+</body>
+</html>

@@ -355,29 +355,31 @@ class ChatActivity : AppCompatActivity() {
         start(this, Chat(id, message.sender.orEmpty(), unread = 0, forum = false))
     }
 
-    // F2: Media and Stickers are placeholders for version 2; Quick phrases works
+    // F2 (since 2.0): a 3×3 grid in fixed places: send a picture, video or file on top; voice, a sticker,
+    // a quick phrase in the middle; the chat's pinned messages, the highlighted sticker's pack, and the
+    // chat's info (a group's, or the person's profile) at the bottom
     private fun showSoftKeyMenu() {
-        // On a sticker's media row the menu starts with its pack
         val sticker = focusedRef()?.let { messages[it.messageIndex] }?.takeIf { it.sticker != null }
-            ?.takeIf { ref -> focusedRef()?.media == true || besidePicture(ref) }
-        // One list (since 2.0), no "Send media…" submenu
-        val items = listOfNotNull(sticker?.let { R.string.action_view_pack }) +
-            listOf(R.string.menu_send_photo, R.string.menu_send_video, R.string.menu_send_file, R.string.menu_record_voice,
-                R.string.menu_stickers, R.string.menu_quick_phrase) +
-            listOfNotNull(R.string.menu_pinned.takeIf { pinnedMessages.isNotEmpty() })
-        MessageMenu.choose(this, getString(R.string.soft_key_menu), items.map(::getString)) { which ->
-            when (items[which]) {
-                R.string.action_view_pack -> pickSticker.launch(StickerPickerActivity.PackOf(sticker!!.sticker!!.id, chatId, sticker.id))
-                R.string.menu_quick_phrase -> showQuickPhrases()
-                R.string.menu_record_voice -> startRecording()
-                R.string.menu_pinned -> showPinned()
-                R.string.menu_send_photo -> startPick(pickPhoto, "image/*")
-                R.string.menu_send_video -> startPick(pickVideo, "video/*")
-                R.string.menu_send_file -> startPick(pickFile, "*/*")
-                R.string.menu_stickers -> pickSticker.launch(null)
-                else -> showComingLater()
-            }
-        }
+        KeyGrid.show(this, getString(R.string.soft_key_menu), listOf(
+            KeyGrid.Item("🖼", getString(R.string.grid_photo)) { startPick(pickPhoto, "image/*") },
+            KeyGrid.Item("🎬", getString(R.string.grid_video)) { startPick(pickVideo, "video/*") },
+            KeyGrid.Item("📄", getString(R.string.grid_file)) { startPick(pickFile, "*/*") },
+            KeyGrid.Item("🎤", getString(R.string.grid_voice)) { startRecording() },
+            KeyGrid.Item("🏷", getString(R.string.grid_sticker)) { pickSticker.launch(null) },
+            KeyGrid.Item("💬", getString(R.string.grid_phrase)) { showQuickPhrases() },
+            KeyGrid.Item("📌", getString(R.string.grid_pinned), enabled = pinnedMessages.isNotEmpty()) { showPinned() },
+            KeyGrid.Item("📦", getString(R.string.grid_pack), enabled = sticker != null) {
+                sticker?.let { pickSticker.launch(StickerPickerActivity.PackOf(it.sticker!!.id, chatId, it.id)) }
+            },
+            KeyGrid.Item("👥", getString(R.string.grid_info)) { showChatInfo() },
+        ))
+    }
+
+    // A group's (or channel's, or topic's group's) info, or in a private chat the person's profile
+    private fun showChatInfo() {
+        val name = intent.getStringExtra(EXTRA_CHAT_NAME).orEmpty()
+        if (isPrivateChat()) ProfileActivity.start(this, chatId, name, canMessage = false)
+        else GroupInfoActivity.start(this, chatId, name)
     }
 
     private fun showComingLater() {
@@ -755,34 +757,57 @@ class ChatActivity : AppCompatActivity() {
         openWriter()
     }
 
-    // OK on a message (since 2.0): its reactions in a row on top, then the media's own action, Reply,
-    // Edit (my text), Forward, Copy text, and "More…" with everything else messageActions offers
+    // OK on a message (since 2.0, docs/menus-v2-mockups.html): a 3×3 grid, each action in a fixed place
+    // (the number key picks it): the most used on top, the message itself in the middle (its media's own
+    // action, copy, edit mine), rarer and careful ones at the bottom (Delete away from Reply), and More
+    // with everything else messageActions offers. One that doesn't apply stays in its place, greyed out.
     private fun showMessageMenu(message: Message) {
         val available = messageActions.filter { it.isAvailable(message) }
-        val main = MAIN_ACTIONS.mapNotNull { label -> available.find { it.label == label } }
-        val copy = MessageAction(R.string.action_copy, isAvailable = { it.text.isNotEmpty() }, perform = ::copyText)
-        val more = available - main.toSet()
-        val entries = main + listOfNotNull(copy.takeIf { it.isAvailable(message) }) +
-            listOfNotNull(MessageAction(R.string.action_more) { MessageMenu.show(this, snippet(message), message, more) }
-                .takeIf { more.isNotEmpty() })
-        val mine = message.reactions.filter { it.mine }.map { it.emoji }.toSet()
-        val menu = ReactionMenu(this, snippet(message), entries.map { getString(it.label) }, mine,
-            onReact = { emoji -> setReaction(message, if (emoji in mine) null else emoji) },
-            onAllReactions = { startReact(message) },
-        ) { which -> entries[which].perform(message) }
-        if (message.call != null || message.service != null) return
-        val known = chatReactions
-        if (known != null) {
-            menu.setReactions(known)
-            return
-        }
+        fun has(label: Int) = available.firstOrNull { it.label == label }
+        val media = MAIN_ACTIONS.take(MEDIA_ACTIONS).firstNotNullOfOrNull(::has)
+        val pinAction = has(R.string.action_pin) ?: has(R.string.action_unpin)
+        val inGrid = setOfNotNull(R.string.action_reply, R.string.action_react, R.string.action_forward, R.string.action_edit,
+            R.string.action_pin, R.string.action_unpin, R.string.action_delete, media?.label)
+        val more = available.filter { it.label !in inGrid }
+        fun cell(icon: String, label: Int, action: MessageAction?) =
+            KeyGrid.Item(icon, getString(label), enabled = action != null) { action?.perform(message) }
+        val (mediaIcon, mediaLabel) = media?.let { KeyGrid.split(getString(it.label)) } ?: ("▶" to getString(R.string.grid_open))
+        KeyGrid.show(this, snippet(message), listOf(
+            cell("↩", R.string.grid_reply, has(R.string.action_reply)),
+            KeyGrid.Item("😀", getString(R.string.grid_react), enabled = has(R.string.action_react) != null) { showReactGrid(message) },
+            cell("➦", R.string.grid_forward, has(R.string.action_forward)),
+            KeyGrid.Item(mediaIcon, mediaLabel, enabled = media != null) { media?.perform(message) },
+            KeyGrid.Item("📋", getString(R.string.grid_copy), enabled = message.text.isNotEmpty()) { copyText(message) },
+            cell("✎", R.string.grid_edit, has(R.string.action_edit)),
+            cell("📌", if (message.pinned) R.string.grid_unpin else R.string.grid_pin, pinAction),
+            cell("🗑", R.string.grid_delete, has(R.string.action_delete)),
+            KeyGrid.Item("⋯", getString(R.string.grid_more), enabled = more.isNotEmpty()) {
+                MessageMenu.show(this, snippet(message), message, more)
+            },
+        ))
+    }
+
+    // React (2 in the message menu): the chat's eight most used reactions, mine marked (picking it again
+    // takes it back), and 9 for all of them
+    private fun showReactGrid(message: Message) {
         lifecycleScope.launch {
-            val allowed = try {
+            val allowed = chatReactions ?: try {
                 withContext(Dispatchers.IO) { api.getReactions(chatId) }.also { chatReactions = it }
             } catch (e: IOException) {
-                return@launch  // no row; "More…" still has React…
+                showStatus(getString(R.string.error_react))
+                return@launch
             }
-            menu.setReactions(allowed)
+            if (allowed.isEmpty()) {
+                showStatus(getString(R.string.reactions_off))
+                return@launch
+            }
+            val mine = message.reactions.filter { it.mine }.map { it.emoji }.toSet()
+            val cells = allowed.take(8).map { emoji ->
+                KeyGrid.Item(emoji, "", marked = emoji in mine) { setReaction(message, if (emoji in mine) null else emoji) }
+            }
+            val padded = cells + List(8 - cells.size) { null }
+            KeyGrid.show(this@ChatActivity, getString(R.string.react_title),
+                padded + KeyGrid.Item("＋", getString(R.string.grid_all)) { startReact(message) })
         }
     }
 

@@ -165,22 +165,29 @@ class ImageActivity : AppCompatActivity() {
         applyMatrix()
     }
 
+    // F2 (since 2.0): a 3×3 grid like the chat's menus: zoom, move and rotate on top, back to the whole
+    // picture, download (photos only: stickers and cached files have no original) and close in the middle
     private fun showMenu() {
         if (picture == null) return
-        // A sticker has no full-size original to download, nor has a file opened from the cache
-        val items = listOf(R.string.image_zoom, R.string.image_move, R.string.image_rotate) +
-            if (stickerId == 0L && fileMode == null) listOf(R.string.image_download) else emptyList()
-        MessageMenu.choose(this, getString(R.string.photo), items.map(::getString)) { which ->
-            when (items[which]) {
-                R.string.image_zoom -> setMode(Mode.ZOOM)
-                R.string.image_move -> setMode(Mode.MOVE)
-                R.string.image_rotate -> {
-                    rotation = (rotation + 90) % 360
-                    applyMatrix()
-                }
-                R.string.image_download -> download()
-            }
-        }
+        val canDownload = stickerId == 0L && fileMode == null
+        KeyGrid.show(this, getString(R.string.photo), listOf(
+            KeyGrid.Item("🔍", getString(R.string.grid_zoom)) { setMode(Mode.ZOOM) },
+            KeyGrid.Item("✥", getString(R.string.grid_move)) { setMode(Mode.MOVE) },
+            KeyGrid.Item("↻", getString(R.string.grid_rotate)) {
+                rotation = (rotation + 90) % 360
+                applyMatrix()
+            },
+            KeyGrid.Item("⤢", getString(R.string.grid_fit)) {
+                zoom = 1f
+                panX = 0f
+                panY = 0f
+                rotation = 0
+                applyMatrix()
+            },
+            KeyGrid.Item("⬇", getString(R.string.grid_download), enabled = canDownload) { download() },
+            KeyGrid.Item("✕", getString(R.string.grid_close)) { finish() },
+            null, null, null,
+        ))
     }
 
     // Asks the server for the full-size original and saves it in Pictures/TG Flip, where the

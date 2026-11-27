@@ -151,7 +151,7 @@ object CacheMenu {
     }
 
     // The usual choices by name, a custom number as "45 days"
-    private fun daysLabel(activity: AppCompatActivity, days: Int) = when (days) {
+    fun daysLabel(activity: AppCompatActivity, days: Int) = when (days) {
         0 -> activity.getString(R.string.cache_forever)
         1 -> activity.getString(R.string.cache_1_day)
         7 -> activity.getString(R.string.cache_1_week)
@@ -162,6 +162,6 @@ object CacheMenu {
 
     private const val MAX_CUSTOM = 100_000
 
-    private fun mbLabel(activity: AppCompatActivity, mb: Int) =
+    fun mbLabel(activity: AppCompatActivity, mb: Int) =
         if (mb == 0) activity.getString(R.string.cache_no_limit) else activity.getString(R.string.cache_mb, mb)
 }

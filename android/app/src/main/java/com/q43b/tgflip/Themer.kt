@@ -143,6 +143,12 @@ object Themer {
 
     private val BAR_ROLES = setOf("title", "bar", "tab", "connection")
 
+    // The theme's focus frame for any focusable view (KeyGrid's cells), shown only while focused
+    fun focusFrame(context: Context): Drawable {
+        val theme = Themes.current(context)
+        return whileFocused(Focus(context, theme, theme.palette(context)))
+    }
+
     // A drawable shown only in the focused state (and the extra states given), else nothing
     private fun whileFocused(drawable: Drawable, vararg alsoIn: Int) = StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_focused), drawable)
