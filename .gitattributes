@@ -1,0 +1,2 @@
+# Shell scripts run in WSL: always LF, also in Windows checkouts (core.autocrlf)
+*.sh text eol=lf
