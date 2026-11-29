@@ -27,7 +27,8 @@ object MoePool {
         BACKGROUND("background", R.string.moe_style_background),
     }
 
-    class Picture(val file: File, val style: Style)
+    // shown = false: kept in the pool but never picked, until shown again
+    data class Picture(val file: File, val style: Style, val shown: Boolean = true)
 
     // The screen is 480x854; a picture is kept big enough to cover it, not more
     private const val SCREEN_W = 480
@@ -57,7 +58,7 @@ object MoePool {
             val o = array.optJSONObject(i) ?: return@mapNotNull null
             val file = File(folder(context), o.optString("file"))
             val style = Style.entries.firstOrNull { it.key == o.optString("style") } ?: Style.BACKGROUND
-            Picture(file, style).takeIf { file.isFile }
+            Picture(file, style, o.optBoolean("shown", true)).takeIf { file.isFile }
         }
     }
 
@@ -66,7 +67,9 @@ object MoePool {
     // Written whole into a new file, then swapped in, so a cut-off write never loses the list
     private fun save(context: Context, pictures: List<Picture>) {
         val array = JSONArray()
-        pictures.forEach { array.put(JSONObject().put("file", it.file.name).put("style", it.style.key)) }
+        pictures.forEach {
+            array.put(JSONObject().put("file", it.file.name).put("style", it.style.key).put("shown", it.shown))
+        }
         val temp = File(folder(context), "moe.json.new")
         temp.writeText(array.toString())
         if (!temp.renameTo(index(context))) {
@@ -105,17 +108,24 @@ object MoePool {
     class PoolFullException : IOException("The pool is full")
 
     fun setStyle(context: Context, file: File, style: Style) = synchronized(lock) {
-        save(context, list(context).map { if (it.file == file) Picture(it.file, style) else it })
+        save(context, list(context).map { if (it.file == file) it.copy(style = style) else it })
     }
+
+    fun setShown(context: Context, file: File, shown: Boolean) = synchronized(lock) {
+        save(context, list(context).map { if (it.file == file) it.copy(shown = shown) else it })
+    }
+
+    // How many Moe mode can pick from
+    fun shownCount(context: Context) = list(context).count { it.shown }
 
     fun remove(context: Context, file: File) = synchronized(lock) {
         save(context, list(context).filter { it.file != file })
         file.delete()
     }
 
-    // A random picture for the next screen, never the one before (unless it is the only one)
+    // A random shown picture for the next screen, never the one before (unless it is the only one)
     fun next(context: Context): Picture? {
-        val pictures = list(context)
+        val pictures = list(context).filter { it.shown }
         if (pictures.isEmpty()) return null
         val choices = pictures.filter { it.file.name != last }.ifEmpty { pictures }
         return choices.random().also { last = it.file.name }

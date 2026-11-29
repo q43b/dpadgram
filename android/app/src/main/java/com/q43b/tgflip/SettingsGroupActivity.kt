@@ -191,13 +191,13 @@ class SettingsGroupActivity : AppCompatActivity() {
                 }
             },
             // Moe mode (docs/moe-mode-plan.md): a picture from the pool behind every screen, with any theme.
-            // On with an empty pool opens the pool, to add some.
+            // On with nothing to show (an empty pool, or every picture hidden) opens the pool.
             SettingRow(getString(R.string.setting_moe_mode, onOff(MoeMode.isOn(this)))) {
                 val on = !MoeMode.isOn(this)
                 MoeMode.save(this, on)
                 Themer.apply(this)
                 refresh()
-                if (on && MoePool.count(this) == 0) startActivity(Intent(this, MoePicturesActivity::class.java))
+                if (on && MoePool.shownCount(this) == 0) startActivity(Intent(this, MoePicturesActivity::class.java))
             },
             SettingRow(getString(R.string.setting_moe_pictures, MoePool.count(this))) {
                 startActivity(Intent(this, MoePicturesActivity::class.java))

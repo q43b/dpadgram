@@ -50,9 +50,11 @@ object MoeMode {
     // The window background for this screen: the theme's color, plus a picture while Moe mode is on
     fun background(activity: Activity, color: Int): Drawable? {
         if (!isOn(activity) || activity.javaClass in SKIPPED) return null
-        val file = chosen[activity]?.takeIf { it.isFile } ?: pickFor(activity) ?: return null
-        val style = MoePool.list(activity).firstOrNull { it.file == file }?.style ?: MoePool.Style.BACKGROUND
-        val drawable = MoeDrawable(color, style)
+        // The screen's own picture while it is still in the pool and shown, else the next one
+        val kept = chosen[activity]?.let { file -> MoePool.list(activity).firstOrNull { it.file == file && it.shown } }
+        val picture = kept ?: pickFor(activity) ?: return null
+        val file = picture.file
+        val drawable = MoeDrawable(color, picture.style)
         followBars(activity, drawable)
         val cached = decoded.get(file.path)
         if (cached != null) {
@@ -71,8 +73,8 @@ object MoeMode {
         return drawable
     }
 
-    private fun pickFor(activity: Activity): File? =
-        MoePool.next(activity)?.file?.also { chosen[activity] = it }
+    private fun pickFor(activity: Activity): MoePool.Picture? =
+        MoePool.next(activity)?.also { chosen[activity] = it.file }
 
     // A corner mascot stands on the highest bar at the bottom (soft keys, tabs, the message box),
     // following them as they show and hide

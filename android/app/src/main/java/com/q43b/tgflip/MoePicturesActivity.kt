@@ -97,7 +97,10 @@ class MoePicturesActivity : AppCompatActivity() {
         adapter.clear()
         val addRow = if (adding) getString(R.string.moe_adding) else getString(R.string.moe_add)
         adapter.add(addRow)
-        pictures.forEachIndexed { i, p -> adapter.add(getString(R.string.moe_picture_row, i + 1, getString(p.style.label))) }
+        pictures.forEachIndexed { i, p ->
+            val row = getString(R.string.moe_picture_row, i + 1, getString(p.style.label))
+            adapter.add(if (p.shown) row else getString(R.string.moe_picture_hidden, row))
+        }
         if (selected in 0 until adapter.count) list.setSelection(selected)
     }
 
@@ -157,19 +160,25 @@ class MoePicturesActivity : AppCompatActivity() {
 
     private fun showMenu(picture: MoePool.Picture) {
         val styles = MoePool.Style.entries
+        // The styles, then: hide or show again, view, remove
         val items = styles.map { (if (it == picture.style) "✓ " else "") + getString(it.label) } +
+            getString(if (picture.shown) R.string.moe_hide else R.string.moe_show) +
             getString(R.string.moe_view) + getString(R.string.moe_remove)
         MessageMenu.choose(this, getString(R.string.moe_picture_title, pictures.indexOf(picture) + 1), items) { which ->
-            when {
-                which < styles.size -> {
-                    lifecycleScope.launch {
-                        withContext(Dispatchers.IO) { MoePool.setStyle(this@MoePicturesActivity, picture.file, styles[which]) }
-                        load()
-                    }
-                }
-                which == styles.size -> ImageActivity.startFile(this, picture.file.path)
+            when (which - styles.size) {
+                in Int.MIN_VALUE..-1 -> change { MoePool.setStyle(this, picture.file, styles[which]) }
+                0 -> change { MoePool.setShown(this, picture.file, !picture.shown) }
+                1 -> ImageActivity.startFile(this, picture.file.path)
                 else -> confirmRemove(picture)
             }
+        }
+    }
+
+    // Changes the pool on a background thread, then shows it again
+    private fun change(action: () -> Unit) {
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { action() }
+            load()
         }
     }
 

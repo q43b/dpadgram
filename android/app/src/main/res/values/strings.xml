@@ -534,6 +534,9 @@
     <string name="moe_picture_title">Picture %1$d</string>
     <string name="moe_style_corner">Corner mascot</string>
     <string name="moe_style_background">Faded background</string>
+    <string name="moe_picture_hidden">%1$s · hidden</string>
+    <string name="moe_hide">Don\'t show it</string>
+    <string name="moe_show">Show it again</string>
     <string name="moe_view">View</string>
     <string name="moe_remove">Remove</string>
     <string name="moe_remove_question">Remove this picture from Moe mode? The original on the phone stays where it is.</string>

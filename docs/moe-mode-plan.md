@@ -11,6 +11,7 @@ but either works without the other). A pool of pictures, not just one.
   or a **faded background** (fills the screen, faded toward the theme's background so text stays readable).
   The choice is made per picture.
 - A new random picture on every screen opened, never the same one twice in a row.
+- A picture can be hidden without removing it ("Don't show it" / "Show it again"; `shown` in moe.json).
 - The pink "Moe" theme (Sakura pink, Comfortaa in menus) is a built-in theme of its own.
 
 ## How it fits the app
