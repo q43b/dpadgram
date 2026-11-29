@@ -948,7 +948,7 @@ class ChatActivity : AppCompatActivity() {
         }
         return MessageRowAdapter.Info(
             media = ref.media,
-            time = if (ref.media || inBubble(message) || style == ChatStyle.Style.INBOX) null else timeColumn(message),
+            time = null,  // since 2.0 the time sits at the end of the text (inlineTime), no column
             oneLine = style == ChatStyle.Style.INBOX,
             mine = message.out && style == ChatStyle.Style.TIDY,
             bubble = when {
@@ -1296,7 +1296,7 @@ class ChatActivity : AppCompatActivity() {
                 rows.add(MessageFormat.dayLabel(this, m.date))
                 refs.add(RowRef(DAY_ROW, false))
             }
-            rows.add(if (style == ChatStyle.Style.INBOX) inboxLine(m) else formatMessage(m, i))
+            rows.add(if (style == ChatStyle.Style.INBOX) inboxLine(m, i) else formatMessage(m, i))
             refs.add(RowRef(i, false))
             if (hasMediaRow(m)) {
                 rows.add(mediaLine(m))
@@ -1394,7 +1394,7 @@ class ChatActivity : AppCompatActivity() {
         refs.forEachIndexed { position, ref ->
             if (ref.messageIndex == index) rows[position] = when {
                 ref.media -> mediaLine(messages[index])
-                style == ChatStyle.Style.INBOX -> inboxLine(messages[index])
+                style == ChatStyle.Style.INBOX -> inboxLine(messages[index], index)
                 else -> formatMessage(messages[index], index)
             }
             if (index == readingIndex) showReader()
@@ -1522,12 +1522,19 @@ class ChatActivity : AppCompatActivity() {
 
     // ---- the Inbox chat style (2.0) ----
 
-    // A message's one line: "09:02 Leo yes, the answer…" (mine "› …"), cut to fit by the row
-    private fun inboxLine(m: Message): CharSequence {
+    // A message's one line: "09:02 Leo yes, the answer…" (mine "› …"), cut to fit by the row. The time is
+    // small, and only where the minute changes (the screen was a column of equal times); the reader has it
+    private fun inboxLine(m: Message, index: Int): CharSequence {
         val p = Themes.current(this).palette(this)
-        val line = SpannableStringBuilder(formatDate(m.date))
-        line.setSpan(ForegroundColorSpan(p.textSecondary), 0, line.length, 0)
-        line.append(" ")
+        val time = formatDate(m.date)
+        val before = messages.getOrNull(index - 1)
+        val line = SpannableStringBuilder()
+        if (before == null || formatDate(before.date) != time || MessageFormat.dayKey(before.date) != MessageFormat.dayKey(m.date)) {
+            line.append(time)
+            line.setSpan(ForegroundColorSpan(p.textSecondary), 0, line.length, 0)
+            line.setSpan(RelativeSizeSpan(BUBBLE_TIME_SIZE), 0, line.length, 0)
+            line.append(" ")
+        }
         val call = m.call
         if (call != null) return line.append(MessageFormat.call(this, call, m.out))
         val sender = m.sender
@@ -1723,7 +1730,7 @@ class ChatActivity : AppCompatActivity() {
     // index: the message's place in messages (for the run).
     private fun formatMessage(message: Message, index: Int): CharSequence {
         val call = message.call
-        if (call != null) return formatCall(message, call)
+        if (call != null) return withInlineTime(SpannableStringBuilder(formatCall(message, call)), message)
         val text = when {
             message.service == "pin" -> MessageFormat.pinned(this)
             hasMedia(message) -> message.text
@@ -1761,7 +1768,20 @@ class ChatActivity : AppCompatActivity() {
             body.setSpan(RelativeSizeSpan(BUBBLE_TIME_SIZE), start + 1, body.length, 0)
             body.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).textSecondary), start + 1, body.length, 0)
         }
-        return withReactions(body, message.reactions)
+        return withReactions(withInlineTime(body, message), message.reactions)
+    }
+
+    // Tidy list: the time ("14:05 ✓✓", edited, 📌) small and gray at the end of the text's last line, so the
+    // text keeps the whole width (a column on the right took a fifth of the screen). Bubbles have it
+    // inside the box, Inbox in the reader.
+    private fun withInlineTime(body: SpannableStringBuilder, message: Message): SpannableStringBuilder {
+        if (inBubble(message) || style == ChatStyle.Style.INBOX) return body
+        body.append("  ")
+        val start = body.length
+        body.append(timeColumn(message).replace(' ', ' '))  // kept together when it wraps
+        body.setSpan(RelativeSizeSpan(BUBBLE_TIME_SIZE), start, body.length, 0)
+        body.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).textSecondary), start, body.length, 0)
+        return body
     }
 
     // The media row under a message that has media: "🖼 Photo", "🎬 Video 0:45 · 12 MB", "🎤 Voice message
