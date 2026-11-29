@@ -69,7 +69,8 @@ object PhotoSender {
         return prepared
     }
 
-    private fun rotationOf(exif: ExifInterface) =
+    // Also used by MoePool
+    fun rotationOf(exif: ExifInterface) =
         when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
             ExifInterface.ORIENTATION_ROTATE_90 -> 90
             ExifInterface.ORIENTATION_ROTATE_180 -> 180

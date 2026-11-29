@@ -135,7 +135,7 @@ class Theme(
 // (ThemeInstaller: from a file, or from a server's themes_host module) in filesDir/themes/<id>/, the
 // same folder format. A theme never chosen, or a chosen one that's gone or broken, is Slate.
 object Themes {
-    private val BUILT_INS = listOf("slate", "pixel", "classic", "terminal", "sketchbook")  // the first is the default, and every theme's base
+    private val BUILT_INS = listOf("slate", "pixel", "classic", "terminal", "sketchbook", "moe")  // the first is the default, and every theme's base
     private const val KEY_THEME = "theme_id"
     private const val KEY_UI_SIZE = "ui_size"
     val UI_SIZES = listOf(50, 60, 70, 80, 90, 100, 115, 130)  // percent (50-70 since 2.0); Custom… takes any in UI_SIZE_RANGE

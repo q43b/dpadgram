@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "id": "moe",
+  "name": "Moe",
+  "version": "1.0.0",
+  "author": "q43b",
+  "palettes": {
+    "light": {
+      "background": "#FFF5F8",
+      "text": "#4A2C3A",
+      "text_secondary": "#9A6B7E",
+      "bar": "#F8BBD0",
+      "bar_text": "#4A2C3A",
+      "focus": "#FFD6E5",
+      "focus_outline": "#E0407A",
+      "divider": "#F6D3DF",
+      "accent": "#E0407A",
+      "media": "#C2185B",
+      "connecting": "#9A6B7E",
+      "connected": "#3E9B6A",
+      "offline": "#D32F4F"
+    },
+    "dark": {
+      "background": "#2A1B22",
+      "text": "#F5E1EA",
+      "text_secondary": "#B8909F",
+      "bar": "#3D2530",
+      "bar_text": "#F7C6D9",
+      "focus": "#5A2A40",
+      "focus_outline": "#FF8AB8",
+      "divider": "#4A3039",
+      "accent": "#FF8AB8",
+      "media": "#FF8AB8",
+      "connecting": "#7A5A67",
+      "connected": "#3E9B6A",
+      "offline": "#E0405F"
+    }
+  },
+  "shapes": {
+    "focus": "frame",
+    "corners": "round",
+    "outline_dp": 2,
+    "divider": "solid",
+    "divider_dp": 1,
+    "active_tab": "box"
+  },
+  "sizes": {
+    "text_sp": 16,
+    "small_sp": 13,
+    "title_sp": 18,
+    "row_padding_dp": 7
+  },
+  "fonts": {
+    "frame": "fonts/Comfortaa.ttf",
+    "text": null
+  }
+}

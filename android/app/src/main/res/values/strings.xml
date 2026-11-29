@@ -523,4 +523,24 @@
     <string name="conn_connecting">Connecting…</string>
     <string name="conn_connected">Connected</string>
     <string name="conn_offline">Offline, reconnecting…</string>
+
+    <!-- Moe mode (docs/moe-mode-plan.md) -->
+    <string name="setting_moe_mode">Moe mode: %1$s</string>
+    <string name="setting_moe_pictures">Moe pictures (%1$d)…</string>
+    <string name="moe_pictures_title">Moe pictures</string>
+    <string name="moe_add">+ Add pictures</string>
+    <string name="moe_adding">Adding pictures…</string>
+    <string name="moe_picture_row">Picture %1$d · %2$s</string>
+    <string name="moe_picture_title">Picture %1$d</string>
+    <string name="moe_style_corner">Corner mascot</string>
+    <string name="moe_style_background">Faded background</string>
+    <string name="moe_view">View</string>
+    <string name="moe_remove">Remove</string>
+    <string name="moe_remove_question">Remove this picture from Moe mode? The original on the phone stays where it is.</string>
+    <string name="moe_full">Moe mode holds at most %1$d pictures</string>
+    <string name="moe_added_some">Added %1$d, couldn\'t read %2$d</string>
+    <plurals name="moe_added">
+        <item quantity="one">Added %1$d picture</item>
+        <item quantity="other">Added %1$d pictures</item>
+    </plurals>
 </resources>

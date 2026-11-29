@@ -52,7 +52,9 @@ object Themer {
 
     fun apply(activity: Activity) {
         val p = Themes.current(activity).palette(activity)
-        activity.window.setBackgroundDrawable(ColorDrawable(p.background))
+        // Moe mode (docs/moe-mode-plan.md): the theme's color with a picture; the last one lets go of its screen
+        (activity.window.decorView.background as? MoeMode.MoeDrawable)?.onReplaced?.invoke()
+        activity.window.setBackgroundDrawable(MoeMode.background(activity, p.background) ?: ColorDrawable(p.background))
         activity.window.statusBarColor = p.bar
         style(activity.findViewById(android.R.id.content), inRow = false)
     }
