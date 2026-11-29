@@ -229,7 +229,9 @@ object Themer {
         override fun draw(canvas: Canvas) {
             val box = RectF(bounds).apply { inset(line, line / 2) }
             when (theme.shapes.focus) {
-                "marker" -> canvas.drawText("►", line, bounds.exactCenterY() - (marker.ascent() + marker.descent()) / 2, marker)
+                // From the item's own left edge: in a grid (the sticker picker) cells don't start at 0
+                "marker" -> canvas.drawText("►", bounds.left + line,
+                    bounds.exactCenterY() - (marker.ascent() + marker.descent()) / 2, marker)
                 "frame" -> {
                     paint.color = p.focusOutline
                     canvas.drawPath(outline(theme, box, line), paint)
