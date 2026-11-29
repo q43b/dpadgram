@@ -43,13 +43,20 @@ class Theme(
 
     class Sizes(val textSp: Float, val smallSp: Float, val titleSp: Float, val rowPaddingDp: Float)
 
-    fun palette(context: Context): Palette {
-        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        return if (night == Configuration.UI_MODE_NIGHT_YES) dark else light
-    }
+    fun palette(context: Context): Palette = if (isNight(context)) dark else light
+
+    // The same theme with the owner's own colors laid over its palettes (ThemeColors): the same
+    // keys and "#RRGGBB" values as theme.json; keys left out keep the theme's color
+    fun withColors(lightColors: JSONObject?, darkColors: JSONObject?): Theme =
+        if (lightColors == null && darkColors == null) this
+        else Theme(id, name, version, palette(lightColors, light, ownMedia = true), palette(darkColors, dark, ownMedia = true),
+            shapes, sizes, frameFont, textFont)
 
     companion object {
         const val FORMAT = 1
+
+        fun isNight(context: Context) =
+            context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
         // fontFile opens a font named in theme.json (inside the theme's folder), or gives null
         fun parse(json: JSONObject, base: Theme?, fontFile: (String) -> Typeface?): Theme {
@@ -82,7 +89,8 @@ class Theme(
             )
         }
 
-        private fun palette(json: JSONObject?, base: Palette): Palette {
+        // ownMedia: a missing media color stays base's (color edits) instead of following the text (theme.json)
+        private fun palette(json: JSONObject?, base: Palette, ownMedia: Boolean = false): Palette {
             fun color(key: String, fallback: Int): Int = try {
                 json?.optString(key)?.takeIf { it.isNotEmpty() }?.let(Color::parseColor) ?: fallback
             } catch (e: IllegalArgumentException) {
@@ -91,7 +99,7 @@ class Theme(
             val text = color("text", base.text)
             return Palette(
                 background = color("background", base.background), text = text,
-                media = color("media", text),
+                media = color("media", if (ownMedia) base.media else text),
                 textSecondary = color("text_secondary", base.textSecondary),
                 bar = color("bar", base.bar), barText = color("bar_text", base.barText),
                 focus = color("focus", base.focus), focusOutline = color("focus_outline", base.focusOutline),
@@ -142,14 +150,28 @@ object Themes {
     val UI_SIZE_RANGE = 50..200
 
     @Volatile private var builtIns: List<Theme>? = null
-    @Volatile private var chosen: Theme? = null
+    @Volatile private var chosen: Theme? = null  // with the owner's color edits
+    @Volatile private var chosenPlain: Theme? = null  // as the theme itself has it
 
     fun current(context: Context): Theme = chosen ?: synchronized(this) {
         chosen ?: run {
             val app = context.applicationContext
             val id = prefs(app).getString(KEY_THEME, null)
-            builtIns(app).firstOrNull { it.id == id } ?: id?.let { load(app, it) } ?: builtIn(app)
+            val plain = builtIns(app).firstOrNull { it.id == id } ?: id?.let { load(app, it) } ?: builtIn(app)
+            chosenPlain = plain
+            ThemeColors.applyTo(app, plain)
         }.also { chosen = it }
+    }
+
+    // The theme in use without the color edits: what "The theme's own" and Reset go back to
+    fun currentPlain(context: Context): Theme {
+        current(context)
+        return chosenPlain ?: current(context)
+    }
+
+    // After a color edit: the next current() lays the edits over again
+    fun reload() {
+        chosen = null
     }
 
     // The default (Slate): what a theme leaves out comes from it
@@ -183,6 +205,7 @@ object Themes {
 
     fun remove(context: Context, id: String) {
         File(folder(context), id).deleteRecursively()
+        ThemeColors.reset(context, id)  // its color edits go with it
         if (prefs(context).getString(KEY_THEME, null) == id) prefs(context).edit().remove(KEY_THEME).apply()
         chosen = null
     }

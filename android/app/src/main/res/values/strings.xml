@@ -524,6 +524,53 @@
     <string name="conn_connected">Connected</string>
     <string name="conn_offline">Offline, reconnecting…</string>
 
+    <!-- Theme colors: the owner's own colors for a theme (ThemeColors) -->
+    <string name="setting_colors">Theme colors: %1$s…</string>
+    <string name="setting_colors_changed">Theme colors: %1$s (changed)…</string>
+    <string name="colors_title">%1$s colors (%2$s)</string>
+    <string name="colors_light">light</string>
+    <string name="colors_dark">dark</string>
+    <string name="colors_reset">↺ Reset to the theme\'s colors</string>
+    <string name="colors_reset_question">Put every color of %1$s back to the theme\'s own, light and dark?</string>
+    <string name="colors_reset_yes">Reset</string>
+    <string name="colors_nothing_to_reset">Nothing changed yet: these are the theme\'s own colors</string>
+    <string name="colors_own">↺ The theme\'s own · %1$s</string>
+    <string name="colors_custom">✎ Custom #RRGGBB…</string>
+    <string name="colors_custom_title">%1$s: #RRGGBB</string>
+    <string name="colors_custom_invalid">Not a color: type six digits 0-9 and letters A-F, like FFFFFF</string>
+    <string name="color_background">Background</string>
+    <string name="color_text">Text</string>
+    <string name="color_text_secondary">Quieter text (previews, times)</string>
+    <string name="color_bar">Bars</string>
+    <string name="color_bar_text">Bar text</string>
+    <string name="color_focus">Highlight fill</string>
+    <string name="color_focus_outline">Highlight outline</string>
+    <string name="color_divider">Lines between rows</string>
+    <string name="color_accent">Accent (my messages, missed calls)</string>
+    <string name="color_media">Media rows</string>
+    <string name="color_connecting">Connection: connecting</string>
+    <string name="color_connected">Connection: connected</string>
+    <string name="color_offline">Connection: offline</string>
+    <string name="swatch_white">White</string>
+    <string name="swatch_light_grey">Light grey</string>
+    <string name="swatch_grey">Grey</string>
+    <string name="swatch_dark_grey">Dark grey</string>
+    <string name="swatch_black">Black</string>
+    <string name="swatch_pink">Pink</string>
+    <string name="swatch_sakura">Sakura</string>
+    <string name="swatch_red">Red</string>
+    <string name="swatch_orange">Orange</string>
+    <string name="swatch_yellow">Yellow</string>
+    <string name="swatch_green">Green</string>
+    <string name="swatch_terminal_green">Terminal green</string>
+    <string name="swatch_cyan">Cyan</string>
+    <string name="swatch_blue">Blue</string>
+    <string name="swatch_navy">Navy</string>
+    <string name="swatch_purple">Purple</string>
+    <string name="swatch_lavender">Lavender</string>
+    <string name="swatch_brown">Brown</string>
+    <string name="swatch_cream">Cream</string>
+
     <!-- Moe mode (docs/moe-mode-plan.md) -->
     <string name="setting_moe_mode">Moe mode: %1$s</string>
     <string name="setting_moe_pictures">Moe pictures (%1$d)…</string>

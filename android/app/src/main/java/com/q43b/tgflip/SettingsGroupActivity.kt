@@ -164,6 +164,9 @@ class SettingsGroupActivity : AppCompatActivity() {
         val fromServer = SettingRow(getString(R.string.theme_server_row)) { ThemeMenu.fromServer(this, back) }
         return listOf(
             SettingRow(getString(R.string.setting_look, theme.name)) { ThemeMenu.pick(this, back) },
+            // The chosen theme's colors, changed by the owner (ThemeColors); "changed" while any is
+            SettingRow(getString(if (ThemeColors.hasEdits(this, theme.id)) R.string.setting_colors_changed
+                else R.string.setting_colors, theme.name)) { ThemeColorsActivity.open(this) },
             SettingRow(getString(R.string.setting_theme, lightDark)) {
                 MessageMenu.choose(this, getString(R.string.group_look_title),
                     ThemeSetting.choices.map { getString(it.second) }) { which ->

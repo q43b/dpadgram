@@ -160,7 +160,8 @@ object ThemeMenu {
     }
 
     // The chat list fresh, then the screens the change was made from
-    private fun restart(activity: AppCompatActivity, back: List<Intent>) {
+    // Also after editing a theme's colors (ThemeColorsActivity): screens read some colors once
+    fun restart(activity: AppCompatActivity, back: List<Intent>) {
         val main = Intent(activity, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         activity.startActivities((listOf(main) + back).toTypedArray())

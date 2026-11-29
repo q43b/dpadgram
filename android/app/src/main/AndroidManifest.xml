@@ -64,6 +64,10 @@
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:exported="false" />
         <activity
+            android:name=".ThemeColorsActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:exported="false" />
+        <activity
             android:name=".MoePicturesActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:exported="false" />
