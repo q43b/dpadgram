@@ -103,10 +103,10 @@ class MessageRowAdapter(
             gravity = if (info.day) android.view.Gravity.CENTER_HORIZONTAL else android.view.Gravity.START
             maxLines = if (info.oneLine) 1 else Int.MAX_VALUE
             ellipsize = if (info.oneLine) android.text.TextUtils.TruncateAt.END else null
-            // Smaller than a message (the theme's small size times the UI size), and back for other rows
-            val original = getTag(R.id.theme_original_size) as? Float ?: textSize.also { setTag(R.id.theme_original_size, it) }
-            if (info.day) setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, Themes.current(context).sizes.smallSp * Themes.scale(context))
-            else if (textSize != original) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, original)
+            // The theme's text size times the UI size; day rows its small size. Set on every bind: a size
+            // remembered from the layout was the unscaled one, which ignored the UI size and the theme
+            val sp = if (info.day) theme.sizes.smallSp else theme.sizes.textSp
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp * Themes.scale(context))
         }
         // The two rows of a message sit close together: no padding where they meet
         val pad = Themer.rowPaddingPx(context)
