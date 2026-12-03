@@ -169,7 +169,7 @@ class CfWorkerPool(private val ctx: ProxyContext) {
         val path = workerPath(fallbackDst, dc)
         for (domain in availableDomains(workerDomains)) {
             try {
-                val ws = RawWebSocket.connect(domain, domain, timeoutMs = 8_000, path = path, secure = !settings.disableSecure)
+                val ws = RawWebSocket.connect(CfAddress.hostFor(domain), domain, timeoutMs = 8_000, path = path, secure = !settings.disableSecure)  // TG Flip: CfAddress
                 return ws to domain
             } catch (e: InterruptedException) {
                 throw e

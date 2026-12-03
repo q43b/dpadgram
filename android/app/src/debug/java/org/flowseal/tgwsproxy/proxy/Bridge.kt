@@ -129,7 +129,7 @@ class Bridge(
         for (base in ctx.balancer.domainsForDc(dc)) {
             val domain = "kws$dc.$base"
             try {
-                ws = RawWebSocket.connect(domain, domain, timeoutMs = 10_000, secure = !ctx.settings.disableSecure)
+                ws = RawWebSocket.connect(CfAddress.hostFor(domain), domain, timeoutMs = 10_000, secure = !ctx.settings.disableSecure)  // TG Flip: CfAddress
                 chosen = base
                 break
             } catch (e: Exception) {
