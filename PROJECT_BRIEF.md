@@ -24,31 +24,30 @@ Use Telegram on a retro Android 10 flip phone with a d-pad, in a region where Te
 ## Architecture
 
 ```
-Flip phone (browser, later native app)
-        |  HTTP + WebSocket, base URL + token   <- "connection layer", swappable
-        v
-Home PC: FastAPI + Telethon
-        |  MTProto via local proxy (tg-ws-proxy, 127.0.0.1:1443)
-        v
+Flip phone: native Android app (Kotlin)
+   |  Server mode: HTTP + WebSocket, base URL + token   <- "connection layer", swappable
+   v
+Home PC: FastAPI + Telethon (packaged Windows server, optional modules)
+   |  MTProto, optionally through an MTProxy
+   v
 Telegram
+
+Direct mode (2.0, dev builds): the app talks to Telegram itself through TDLib,
+via an MTProto/SOCKS5 proxy or the built-in tg-ws-proxy (Cloudflare relays).
 ```
 
-- **Backend:** Python 3.15 (3.13 until 0.14.2), Telethon, FastAPI + uvicorn, python-socks. Files: `server.py`, `list_chats.py`, `listen.py`
-- **Frontend (now):** plain HTML/CSS/JS in `static/`, served by the backend
-- **Frontend (later):** native Android app (Kotlin), where key events can be handled directly
-- **Hosting:** the learner's Windows 11 PC; an old laptop running 24/7 later
+- **Server:** Python 3.15, Telethon, FastAPI + uvicorn; the `server/tgflip/` package; several accounts, a Maintenance mode, self-update from GitHub, optional modules (animated stickers, themes, live log, Mockgram for demos)
+- **App:** Kotlin with Views; screens talk to a `Backend` interface (`ApiClient` for Server mode, TDLib for Direct mode)
+- **Web client:** the first frontend, plain HTML/CSS/JS in `server/static/`, still served but no longer developed
+- **Hosting:** the learner's Windows 11 PC
 
 ## Connection layer (phone to PC)
 
 - Principle: app and server know only a **base URL** and a **token**. How the URL is reached is a separate layer that can be swapped without touching app logic. Keep the protocol plain HTTP + one WebSocket.
-- PC to Telegram is solved by tg-ws-proxy and is out of scope here.
-- Now: home Wi-Fi only (`uvicorn server:app --host 0.0.0.0`, plain HTTP, trusted network only).
-- Required: use from mobile data, with **no rented relay** (foreign IPs risk being unreachable under mobile allowlists; a Russian server rented for bypass is reportedly illegal).
-- Candidate: direct connection to the home PC. Needs a public IP (not CGNAT), a mobile network that lets it through, and hardening first (HTTPS, rate limiting, strong auth). Test with the empty-folder `http.server` experiment before building.
-- Fallback candidate: self-hosted obfuscated VPN on the home PC (unverified).
-- Known limit: during mobile allowlist periods, nothing custom will connect.
+- Now: home Wi-Fi only. Remote access to the PC is shelved (2026-11-05): CGNAT, no real public IPv6, and Tailscale, tunnels and rented servers are blocked or ruled out.
+- The way around it is Direct mode (2.0): the phone needs no PC. On MTS mobile data (Dec 2026), where Telegram and the usual proxies are blocked, the built-in tg-ws-proxy gets through by splitting its TLS hello and reaching the Cloudflare relays through an unthrottled Cloudflare address.
 
-## Phone browser constraints
+## Phone browser constraints (the old web client)
 
 - User agent starts with "Mozilla/5.0"; no optional chaining (`?.`)
 - Works: arrow functions, async/await, object spread, fetch, localStorage
@@ -66,19 +65,29 @@ Telegram
 - [x] 6. Phone UI: reachable on LAN, d-pad focus navigation (double-jump deferred)
 - [x] 7. WebSocket push for new messages, with token auth
 - [x] 8. Polish: unread counts, error handling, README with diagram and screenshots
-- [ ] 9. Remote access from mobile data: experiment, then HTTPS and hardening
-- [ ] 10. Native Android app
-- [ ] 11. Move server to the old laptop (24/7)
+- [x] 9. Remote access from mobile data: the PC route was ruled out; solved instead by Direct mode (2.0)
+- [x] 10. Native Android app (from 0.1.0-alpha, "Solid"), which fixed the d-pad double jump
+- [x] 11. Media: photos, videos, voice, stickers, reactions, files, GIFs, polls, pins (0.1.0-beta to 1.9.0)
+- [x] 12. Several accounts, Maintenance mode, server modules, self-update ("Almost Liquid", 1.0.0 "Melted")
+- [x] 13. Themes, Under the hood, the account switcher (1.2.0 to 1.5.0)
+- [ ] 14. 2.0: Direct mode, the new chat screen, Slate, keypad-shaped menus (in dev builds), a new app icon, then the release
+- [ ] 15. A redesigned message menu
+- [ ] 16. Move the server to the old laptop (24/7)
 
 ## Current status
 
-Milestones 1-8 done: chat list with live unread counts, reading, sending, mark-as-read, live updates, error handling, and README all work on the flip phone over home Wi-Fi. Remote access is blocked by CGNAT and deferred. Next: milestone 10 (native Android app) or a quick fixed-IP setup for the PC first.
+Released: app and server 1.9.1 "Melted". In the dev builds: 2.0, with Direct mode working on the flip phone over MTS mobile data (since 2026-12-03), the new chat screen, the Slate theme and 3×3 menus. Left before the release: the new app icon.
 
 ## Decisions log
 
 - 2026-11-02: Use tg-ws-proxy (flowseal) as the PC's route to Telegram
 - 2026-11-02: No rented servers for the phone-to-PC link; connection layer kept swappable
 - 2026-11-02: Defer the d-pad double jump to the native app phase
+- 2026-11-05: Remote access to the PC shelved (CGNAT, DPI against Tailscale, rented servers ruled out)
+- 2026-11-06: Animated stickers as an optional server module, not built into the server
+- 2026-11: Logging moved out of the server into an optional module (1.8.0)
+- 2026-11-27: Direct mode (TDLib in the app) and a built-in tg-ws-proxy for 2.0
+- 2026-12-03: Get through MTS mobile filtering with a split TLS hello and a borrowed Cloudflare address
 
 ## Notes / decisions log
 

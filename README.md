@@ -10,35 +10,28 @@ Built step by step as a way to learn Git/GitHub, async Python, APIs, authenticat
 |---|---|
 | ![Chat list](docs/screenshots/app-chat-list.png) | ![A chat](docs/screenshots/app-chat.png) |
 
-Taken on the Kyocera flip phone with the default Slate theme. The chats are made up: they come from Mockgram, a server module that plays a pretend Telegram for demo accounts, so no real conversations are shown.
+Taken on the Kyocera flip phone with the upcoming 2.0 and its default Slate theme. The chats are made up: they come from Mockgram, a server module that plays a pretend Telegram for demo accounts, so no real conversations are shown.
 
 ## Features
 
-- Chat list with profile photos, live unread counts, a preview of the newest message, newest activity on top, and "Show more chats" for older ones. Photos are shrunk to tiny thumbnails on the server (about 1–2 KB each) and kept on both sides
-- Folders of your own on the phone: a total unread counter, and a folder can hide its chats from the main list (an alternative to archiving)
-- Forum groups (groups split into topics): a topic list, and each topic as its own chat
-- Read and send messages; "Load older messages" for history
-- Photos: open one from the message menu to see it full screen, then zoom, move around, rotate it or download the full-size original into the phone's Pictures/TG Flip folder from the F2 menu. The server shrinks it to the phone's screen size first (about 30–60 KB instead of several MB), and both sides keep a copy. Send your own from the F2 menu, picked in the phone's picture folder: optimized on the phone (about 1280 px, a few hundred KB, quick over a slow connection) or the original file; text in the message box becomes the caption
-- Videos: play them from the message menu. The phone downloads the whole video first (up to 100 MB), then plays it smoothly from its own copy; OK pauses, Left/Right jump 10 seconds. Send your own from the F2 menu (Send media > Send video, up to 100 MB), optimized on the phone (480 px, about 8 MB a minute, much quicker through a slow proxy) or as the original, with the length and a preview picture so it shows properly in other Telegram apps
-- Stickers: a small picture right in the chat, still, or moving when the server has the Animated stickers module (Settings > Media and Cache > Stickers > Animated, Android 9 and newer; otherwise animated and video stickers show their preview picture), View sticker for the full size, or text only in data saver mode (Settings > Media and Cache). Custom emoji show as small pictures inside text and reactions too. Send stickers from the F2 menu: your recent and favorite stickers and your packs, picked from a grid. From a sticker in a chat, open its pack and add it to yours; F2 on a sticker adds it to Favorites (Telegram's, 5 without Premium) or to local favourites (the app's own, no limit), or gives it your own description, which shows in data saver mode
-- Round video messages: played like videos, under a round mask so they look round
-- Voice messages: play them from the message menu, with a running time on the message line, and record your own from the F2 menu (up to 5 minutes; OK sends, Back discards). They are kept on the phone like photos, and listening does not tell the sender
-- Message menu on OK: view a photo, play a video, play a voice message, reply, react, edit (own messages), forward, delete (only the options Telegram allows: "for me" and/or "for everyone"), view the writer's profile, and in groups message them privately
-- Profiles: photo, name, and username and phone number where the person lets you see them
-- Group info: photo, member count and the member list with photos and admin marks (where Telegram shows it)
-- Replies show a quote of the original; edited messages show "(edited)"; reactions show in a small line under the message (yours in bold) and update live; add your own from the message menu (React…), with your most used ones first
-- Live updates over a WebSocket (new, edited and deleted messages), with automatic reconnect and a resync afterwards
-- "Mark as read" as a deliberate action on the F1 soft key, so read receipts are never sent by accident; a soft key label shows when there is something to mark
-- Quick phrases: saved phrases (set up in Settings) you drop into the message box from the F2 soft key menu, since typing on a keypad is slow
-- Offline reading: the last chats, topics and messages are kept on the phone
-- Cache settings: how long media is kept and how much space it may take (presets or your own numbers), clearing it, an optional separate cache for stickers with its own limits, and deleting all saved data for a fresh start
-- Soft key labels in the phone's own soft key boxes on Japanese Android flip phones (NextFP, like my Kyocera); other phones get the app's own label bar. A Settings switch picks which one shows
-- On the version line in Settings: F2 opens that version's release notes, OK opens "Under the hood", a developer mode: the server's live log, and messages from the server (newer servers can tell older apps things there as plain text, which the app can't receive any other way yet)
-- One server for several people: each Telegram account gets its own app token, chats and caches (accounts are added on the PC in Maintenance mode), and several phones can use the same account at the same time. A shared server shows its log only to the accounts you make admins
-- Server modules: optional features you add to the server only if you want them, each its own download, installed and switched on or off in Maintenance mode. The first real one will be animated stickers; a tiny "Hello world" module shows how they work
-- Connection status bar on every screen
-- Settings: server address per connection mode (local network, VPN, public internet over HTTPS), app token, theme (light, dark, follow phone)
-- Built for the d-pad: every action works with Up/Down, OK, Left/Right, Back and the soft keys
+What the released app (1.9.1) does:
+
+- **Chats:** the chat list with profile photos, unread counts and a preview of the newest message; folders of your own (with a total unread count, and the option to hide their chats from the main list); forum groups as a topic list; offline reading of the last chats and messages
+- **Messages:** read and send, reply (with a quote of the original), edit, forward, delete (only the options Telegram allows), react, pin and unpin, "Go to original" for replies, ✓✓ when the other person has read your message, "Request reads" in small groups
+- **Media:** photos (full screen with zoom, move and rotate; download the original), videos and round video messages, voice messages (play and record), files (download into the phone's Downloads, send any file), GIFs that play while their message is highlighted, polls and quizzes with voting. Media is sent optimized for a slow connection or as the original, your choice
+- **Stickers:** pictures in the chat, still or moving (moving ones need the server's Animated stickers module), a sticker picker with your recent, favorite and installed packs, local favourites with no limit, your own descriptions for data saver mode; custom emoji as small pictures in text and reactions
+- **Made for a keypad phone:** everything works with the d-pad, OK, Back and the two soft keys; soft key labels appear in the phone's own boxes on Japanese NextFP flip phones like the Kyocera; lists wrap around; "Mark as read" is a deliberate key press, so read receipts are never sent by accident; quick phrases for slow keypad typing
+- **Looks:** themes (installed from a file or from the server), light and dark, a UI size setting
+- **Several accounts:** in the app (switch between saved accounts) and on the server (one server for several people, each with their own token, chats and caches)
+- **Server:** a packaged Windows server with a Maintenance mode for accounts, updates (it updates itself from GitHub and can roll back) and optional modules (animated stickers, themes to download, a live log, and Mockgram, a made-up Telegram for demos)
+- **Under the hood:** a developer mode in the app with the server's live log, messages from the server, its modules and the phone's saved data
+
+Coming in 2.0 (in the dev builds now):
+
+- **Direct mode:** the app talks to Telegram itself, without the PC, through TDLib (Telegram's own library), with MTProto and SOCKS5 proxies and a built-in [tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy). On a Russian mobile network that blocks Telegram, the built-in proxy gets through by splitting its TLS hello and reaching Cloudflare through an address range the filter leaves alone
+- **A new chat screen:** three styles (a tidy list, bubbles, an inbox), day separators, one header line, a pinned message bar
+- **Menus shaped like the keypad:** 3×3 menus where the number keys pick, and Settings in six numbered groups
+- **Slate,** a calmer default theme, with every theme built in, and your own colors for any theme
 
 ## Architecture
 
@@ -47,9 +40,10 @@ flowchart LR
     Phone["Flip phone<br/>Android app (Kotlin)"] -- "HTTP + WebSocket<br/>base URL + token" --> Server["Home PC<br/>FastAPI + Telethon"]
     Server -- "MTProto" --> Proxy["MTProxy<br/>(optional)"]
     Proxy --> TG["Telegram"]
+    Phone -. "Direct mode (2.0)<br/>TDLib + proxy" .-> TG
 ```
 
-The phone and the server only share a **base URL and a token**. How the phone reaches the server is deliberately a separate layer (the app's connection modes), so it can be swapped without touching app logic.
+In Server mode the phone and the server only share a **base URL and a token**. How the phone reaches the server is deliberately a separate layer (the app's connection modes), so it can be swapped without touching app logic. Inside the app, every screen talks to a `Backend` interface, so the same screens work with the server or, in Direct mode, with TDLib on the phone.
 
 ## Getting it running
 
@@ -77,12 +71,13 @@ Later runs just start. Settings and the logins stay next to the exe (`.env`, `ac
 
 | Key | Chat list | Chat | Elsewhere |
 |---|---|---|---|
-| Up / Down | Move through chats | Move through messages | Move through lists |
-| OK | Open chat (or topic list) | Message menu; in the text box: send | Choose |
+| Up / Down | Move through chats | Move through messages | Move through lists (they wrap around) |
+| OK | Open chat (or topic list) | Message menu, or the media's own action on a media line; in the text box: send | Choose |
 | Right | Open Settings | Group info (groups and channels) | |
 | Left | | | Close Settings, a profile, group info or a photo |
 | F1 (left soft key) | | Mark as read | |
-| F2 (right soft key) | Open a forum's General topic | Menu: quick phrases, stickers, send media (a photo or a video), record a voice message | |
+| F2 (right soft key) | Open a forum's General topic | Menu: quick phrases, stickers, send a photo, video or file, record a voice message, pinned messages | |
+| 1–9 | | | In 2.0's 3×3 menus and Settings: pick by number |
 | Back | | Cancel a reply or edit, otherwise leave | Go back |
 
 ## Building from source
@@ -109,30 +104,34 @@ To build the Windows zip: `pip install -r server\requirements-build.txt`, then `
 
 Open `android/` in Android Studio. **Run** installs a dev build, a separate app called "TG Flip (dev)", so it sits next to a release install.
 
+Dev builds also carry Direct mode, which needs two native libraries built first, in WSL (Debian): `android/tdlib/build.sh` (TDLib) and then `android/stickeranim/build.sh` (moving stickers). Their output is git-ignored. Release builds don't need them.
+
 Release builds (`gradlew assembleRelease`) are signed with your own key: create one with `keytool`, then copy `android/keystore.properties.example` to `android/keystore.properties` and fill it in. That file and the key are git-ignored. Without them, release builds come out unsigned.
 
 ## Project layout
 
 ```
 android/                   The Android app (Kotlin, Views)
-  app/src/main/java/...    Screens (MainActivity, TopicsActivity, ChatActivity, SettingsActivity),
-                           ApiClient, LiveConnection, LocalCache, ConnectionMode, ...
+  app/src/main/java/...    Screens (MainActivity, ChatActivity, SettingsActivity, ...), the Backend
+                           interface and ApiClient (Server mode), LiveConnection, LocalCache, themes
+  app/src/debug/java/...   Direct mode (dev builds only): TDLib backend, login, the built-in
+                           tg-ws-proxy (org/flowseal/tgwsproxy, third-party, MIT)
+  app/src/main/assets/themes/   The built-in themes
+  tdlib/, stickeranim/     Build scripts for Direct mode's native libraries
 server/
-  server.py                FastAPI app: REST endpoints, WebSocket, Telethon client
+  server.py                Puts the tgflip/ package together (uvicorn server:app)
+  tgflip/                  The server: settings, accounts, Telegram connection, message JSON,
+                           caches, live updates, routes/ (the HTTP endpoints), updates
   run_server.py            Start script: first-run setup, Telegram login, then the server
-  accounts.py              The accounts list (accounts.json)
-  maintenance.py           Maintenance mode: add, remove, rename accounts; private/shared
+  maintenance.py           Maintenance mode (accounts, private/shared, cache, modules, updates)
   module_loader.py         Server modules: loading them, module API 1
-  module_menu.py           Maintenance mode's Modules menu
-  tools/build_module.py    Builds a module's zip and .sha256 from modules/<id>/
-  tools/check_server.py    Checks every read-only endpoint (statuses and shapes only)
+  tools/                   check_server.py, check_mockgram.py, build_module.py, run_demo.ps1
   build_server.ps1         Builds the packaged Windows server (PyInstaller)
-  packaging/README.txt     The README inside the server zip
+  packaging/               The README and Maintenance mode.bat inside the server zip
   static/                  The earlier web client, still served at http://<PC>:9436/
-  list_chats.py            One-off script: log in and list chats
-  listen.py                One-off script: print incoming messages
-modules/                   Server modules' sources (helloworld: the demo)
-docs/screenshots/          Screenshots for this README
+modules/                   Server modules' sources: animated, themes_host, logs, mockgram, helloworld
+art/                       The app and server icons (pixel art) and make_icons.py
+docs/                      Plans, mockups and the screenshots for this README
 PROJECT_BRIEF.md           Goals, decisions, milestones
 ```
 
@@ -155,15 +154,20 @@ PROJECT_BRIEF.md           Goals, decisions, milestones
 
 ## Known limitations and roadmap
 
-- **Home network only for now.** The home connection is behind carrier-grade NAT, and the remote-access options tried (Tailscale, tunnels, a rented server) are blocked or ruled out where I live. The app's VPN and Public modes are ready for when a route exists.
-- **Text, photos, videos and voice in chats:** GIFs and files show as "[media]"; animated stickers play only with the server's Animated stickers module: in chats, in the sticker picker (the highlighted one) and in the full-size sticker viewer. Voice messages play and record on Android 10 and newer (Settings already has a switch for Android 7–9, for a compatible format that comes later).
+- **Server mode works on the home network only.** The home connection is behind carrier-grade NAT, and the remote-access options tried (Tailscale, tunnels, a rented server) are blocked or ruled out where I live. The app's VPN and Public modes are ready for when a route exists. Direct mode (2.0) is the way around this: it needs no PC at all.
+- **Voice messages** play and record on Android 10 and newer (Settings already has a switch for Android 7–9, for a compatible format that comes later). Recording round video messages isn't there.
+- **Moving stickers** need Android 9 or newer, and in Server mode the server's Animated stickers module.
 - The packaged server is Windows-only.
+- Next: releasing 2.0 (Direct mode, the new chat screen, a new app icon), then a redesigned message menu.
 
 ## Credits
 
-- [Telethon](https://github.com/LonamiWebs/Telethon) for the Telegram client
-- [tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) by Flowseal (MIT), the MTProxy I use, as a separate program and not included in this repo
-- [OkHttp](https://square.github.io/okhttp/) for HTTP and WebSockets in the app
+- [Telethon](https://github.com/LonamiWebs/Telethon) for the server's Telegram client
+- [TDLib](https://github.com/tdlib/td), Telegram's own library, for Direct mode
+- [tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) by Flowseal (MIT): its Kotlin port [tg-ws-proxy-android](https://github.com/ihtfw/tg-ws-proxy-android) by ihtfw is built into Direct mode (with my changes, marked in the code); the desktop version is the MTProxy I use with the server
+- [OkHttp](https://square.github.io/okhttp/) for HTTP and WebSockets, [Media3](https://developer.android.com/media/media3) for optimizing videos, [ZXing](https://github.com/zxing/zxing) for the login QR code
+- [rlottie](https://github.com/Samsung/rlottie), [PyAV](https://github.com/PyAV-Org/PyAV) / [libvpx](https://chromium.googlesource.com/webm/libvpx) and [Pillow](https://python-pillow.org/) / [libwebp](https://chromium.googlesource.com/webm/libwebp) for moving stickers
+- Fonts in the themes, all under the SIL Open Font License: [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans), [PT Mono](https://fonts.google.com/specimen/PT+Mono), [Neucha](https://fonts.google.com/specimen/Neucha), [Comfortaa](https://fonts.google.com/specimen/Comfortaa)
 - [PyInstaller](https://pyinstaller.org/) for the packaged server
 
 ## License
