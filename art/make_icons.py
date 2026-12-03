@@ -1,5 +1,5 @@
 """Makes the app's and the server's icons from the drawings in this folder: app-icon.png (the
-flip phone) and server-icon.png (the laptop), plus *-small.png, simpler drawings for the tiniest
+paper plane, since 2.0; smooth, not pixel art) and server-icon.png (the laptop), plus *-small.png, simpler drawings for the tiniest
 sizes (16-32 px, Windows' Explorer and taskbar). Run it after changing a drawing:
 
     venv\\Scripts\\python.exe art\\make_icons.py

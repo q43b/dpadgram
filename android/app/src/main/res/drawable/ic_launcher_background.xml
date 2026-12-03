@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The drawing's own blue, behind it where a launcher's mask reaches past the middle 72dp -->
+<!-- The drawing's own navy, behind it where a launcher's mask reaches past the middle 72dp -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#99D9EA" />
+    <solid android:color="#0B1E3A" />
 </shape>
