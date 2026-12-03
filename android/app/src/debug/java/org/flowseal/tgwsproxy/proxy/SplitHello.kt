@@ -50,6 +50,17 @@ object CfAddress {
     /** For RawWebSocket.connect's host. */
     fun hostFor(domain: String): String = get()?.hostAddress ?: domain
 
+    /**
+     * TG Flip: the network changed or came back (it may have been blocked when the last check ran,
+     * leaving no address): the next connection checks again, from scratch.
+     */
+    fun forget() {
+        synchronized(lock) {
+            checkedAt = 0L
+            bad.clear()
+        }
+    }
+
     /** A relay connection through [host] failed: check again soon, without that address first. */
     fun failed(host: String) {
         val current = chosen ?: return

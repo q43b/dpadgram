@@ -11,5 +11,6 @@ class TGFlipApp : Application() {
         ThemeSetting.apply(this)
         Themer.install(this)
         Thread { MediaCache.trim(this) }.start()
+        BackgroundConnection.apply(this)
     }
 }

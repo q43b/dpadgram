@@ -215,6 +215,7 @@ class ChatActivity : AppCompatActivity() {
         volumeControlStream = AudioManager.STREAM_MUSIC  // the volume keys set how loud voice messages play
 
         connection = findViewById(R.id.connection)
+        connection.setOnClickListener { openConnectionLog(this) }  // a tap only: Up in a chat loads older messages
         status = findViewById(R.id.status)
         messageList = findViewById(R.id.message_list)
         messageList.wrapsDown = false  // Down on the newest message goes to the message box
@@ -1920,7 +1921,10 @@ class ChatActivity : AppCompatActivity() {
         private const val MAX_SEARCH_PAGES = 10  // "Go to original" looks at most this far back
 
         // topic = null for an ordinary chat; otherwise one topic of a forum group
-        fun start(context: Context, chat: Chat, topic: Topic? = null) {
+        fun start(context: Context, chat: Chat, topic: Topic? = null) = context.startActivity(intent(context, chat, topic))
+
+        // Also for notifications (they open a chat from outside the app)
+        fun intent(context: Context, chat: Chat, topic: Topic? = null): Intent {
             val intent = Intent(context, ChatActivity::class.java)
             intent.putExtra(EXTRA_CHAT_ID, chat.id)
             intent.putExtra(EXTRA_CHAT_NAME, chat.name)
@@ -1932,7 +1936,7 @@ class ChatActivity : AppCompatActivity() {
                 intent.putExtra(EXTRA_TITLE, "${chat.name} › ${topic.title}")
                 intent.putExtra(EXTRA_UNREAD, topic.unread)
             }
-            context.startActivity(intent)
+            return intent
         }
     }
 }

@@ -134,7 +134,10 @@ class UnderTheHoodActivity : AppCompatActivity() {
         }
     }
 
-    private fun rows() = (if (direct) listOf(SettingRow(getString(R.string.under_the_hood_direct)) {}) else listOf(
+    private fun rows() = (if (direct) listOf(
+        SettingRow(getString(R.string.under_the_hood_direct)) {},
+        SettingRow(getString(R.string.under_the_hood_connection_log)) { LogActivity.start(this, phone = true) },
+    ) else listOf(
         SettingRow(serverLine) { loadServerInfo() },
         if (noLogModule) SettingRow(getString(R.string.under_the_hood_live_logs_missing)) { showNoLogModule() }
         else SettingRow(getString(R.string.under_the_hood_live_logs)) { LogActivity.start(this) },

@@ -12,7 +12,8 @@ of going straight to the fallbacks (which hung for minutes where Cloudflare and 
 And `proxy/SplitHello.kt` (2026-12-03, for MTS mobile data): `SplitHelloSocket` splits the TLS
 ClientHello of every Cloudflare relay connection (`RawWebSocket.connect`, the H2 OkHttp client)
 and `CfAddress` reaches the relays at a big Cloudflare site's address that passes a download check (used in `Bridge`,
-`CfWorkerPool`, `CfH2Transport`). Keep these when updating.
+`CfWorkerPool`, `CfH2Transport`); `CfAddress.forget()` makes the next connection check again (TG
+Flip calls it when the network comes back or changes). Keep these when updating.
 
 TG Flip runs it inside the app for Direct mode accounts that choose "tg-ws-proxy"
 (`com.q43b.tgflip.WsProxy`): a local MTProto proxy on 127.0.0.1 that TDLib connects to, and which

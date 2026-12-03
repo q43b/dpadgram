@@ -76,4 +76,21 @@
     <string name="direct_email_code_title">Code sent to %1$s</string>
     <string name="direct_no_account">This phone number has no Telegram account. Sign up in the official app first, then log in here.</string>
     <string name="direct_premium">Telegram asks for a Premium subscription to log in with this number on a new device. Try logging in with the QR code instead.</string>
+    <!-- Notifications, step 1: the connection service's own notification -->
+    <string name="connection_service_channel">Connection</string>
+    <string name="connection_service_connected">Connected</string>
+    <string name="connection_service_connecting">Connecting…</string>
+    <string name="connection_service_updating">Updating…</string>
+    <string name="connection_service_no_network">Waiting for network</string>
+    <string name="connection_service_logged_out">Not logged in</string>
+    <string name="connection_service_stopped">Starting…</string>
+    <!-- Notifications, step 2: messages -->
+    <string name="notifications_channel_private">Private chats</string>
+    <string name="notifications_channel_groups">Groups</string>
+    <string name="notifications_channel_channels">Channels</string>
+    <string name="notifications_channel_calls">Missed calls</string>
+    <string name="notifications_channel_ringing">Incoming calls</string>
+    <string name="notifications_more">%1$d new messages</string>
+    <string name="notifications_hidden">New message</string>
+    <string name="notifications_call">☎ Missed call</string>
 </resources>

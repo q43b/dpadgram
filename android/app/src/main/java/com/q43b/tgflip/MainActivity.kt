@@ -88,6 +88,7 @@ class MainActivity : AppCompatActivity() {
         connection = findViewById(R.id.connection)
         status = findViewById(R.id.status)
         chatList = findViewById(R.id.chat_list)
+        connection.opensLog(this, chatList)  // Up from the first row, then OK: the connection log
         // One adapter for the screen's lifetime, so refreshes keep the d-pad selection.
         // A photo that arrives redraws the rows.
         photos = PhotoLoader(this, lifecycleScope) { chatAdapter.notifyDataSetChanged() }
@@ -160,6 +161,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         visible = true
         showSettingsDot()  // back from Settings, where they may have been read
+        BackgroundConnection.apply(this)  // e.g. just logged in to a Direct account
         start()
     }
 
@@ -544,32 +546,8 @@ class MainActivity : AppCompatActivity() {
         return TextUtils.concat(title, "\n", preview)
     }
 
-    private fun previewLine(last: LastMessage): String {
-        val call = last.call
-        val body = when {
-            last.kind == "call" && call != null -> MessageFormat.call(this, call, last.out)
-            last.kind == "voice" && last.voice != null -> MessageFormat.voice(this, last.voice)
-            last.kind == "photo" -> MessageFormat.snippet(MessageFormat.photo(this, last.text), PREVIEW_LENGTH)
-            last.kind == "video" -> MessageFormat.snippet(MessageFormat.video(this, null, last.text), PREVIEW_LENGTH)
-            last.kind == "file" -> MessageFormat.snippet(MessageFormat.file(this, last.file, last.text, short = true), PREVIEW_LENGTH)
-            last.kind == "round" -> MessageFormat.round(this, null)
-            last.kind == "gif" -> MessageFormat.snippet(MessageFormat.gif(this) + if (last.text.isEmpty()) "" else ": ${last.text}", PREVIEW_LENGTH)
-            last.kind == "poll" -> MessageFormat.snippet(MessageFormat.poll(this, null, last.text), PREVIEW_LENGTH)
-            last.kind == "pin" -> MessageFormat.pinned(this)
-            last.kind == "sticker" -> MessageFormat.sticker(this, last.text)
-            last.kind == "media" -> getString(R.string.media)
-            last.kind == "event" -> getString(R.string.event)
-            else -> MessageFormat.snippet(last.text, PREVIEW_LENGTH)
-        }
-        // A call line already says who called ("Incoming" / "Outgoing")
-        val who = when {
-            last.kind == "call" -> ""
-            last.out -> "${getString(R.string.you)}: "
-            last.sender != null -> "${MessageFormat.snippet(last.sender, SENDER_LENGTH)}: "
-            else -> ""
-        }
-        return "${MessageFormat.time(last.date)} $who$body"
-    }
+    private fun previewLine(last: LastMessage) =
+        "${MessageFormat.time(last.date)} ${MessageFormat.preview(this, last, PREVIEW_LENGTH, SENDER_LENGTH)}"
 
     private fun showConnection(state: LiveConnection.Status) {
         connection.showConnection(state)

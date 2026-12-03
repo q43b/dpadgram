@@ -22,6 +22,9 @@ interface DirectMode {
 
     // The account is being removed from the phone: log out of Telegram and delete its TDLib folders
     fun forget(context: Context, profileId: String)
+
+    // Keep the current account connected with no screen open (the Notifications setting), or stop that
+    fun keepConnected(context: Context, on: Boolean)
 }
 
 object DirectModes {

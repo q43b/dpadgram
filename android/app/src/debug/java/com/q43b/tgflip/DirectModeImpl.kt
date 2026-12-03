@@ -18,4 +18,7 @@ object DirectModeImpl : DirectMode {
     override val animatesStickers get() = StickerAnimator.available
 
     override fun forget(context: Context, profileId: String) = Tdlib.forget(context, profileId)
+
+    override fun keepConnected(context: Context, on: Boolean) =
+        if (on) ConnectionService.start(context) else ConnectionService.stop(context)
 }

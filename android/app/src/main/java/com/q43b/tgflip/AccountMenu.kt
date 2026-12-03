@@ -44,6 +44,7 @@ object AccountMenu {
 
     private fun switchTo(activity: AppCompatActivity, id: String) {
         Profiles.switchTo(activity, id)
+        BackgroundConnection.apply(activity)  // follows the new account (stops for a Server one)
         activity.startActivity(
             Intent(activity, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

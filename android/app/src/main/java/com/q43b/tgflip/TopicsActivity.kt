@@ -57,6 +57,7 @@ class TopicsActivity : AppCompatActivity() {
         connection = findViewById(R.id.connection)
         status = findViewById(R.id.status)
         topicList = findViewById(R.id.topic_list)
+        connection.opensLog(this, topicList)
         findViewById<TextView>(R.id.group_title).text = chat.name
         // One adapter for the screen's lifetime, so refreshes keep the d-pad selection
         topicAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
@@ -147,11 +148,13 @@ class TopicsActivity : AppCompatActivity() {
         private const val EXTRA_CHAT_ID = "chat_id"
         private const val EXTRA_CHAT_NAME = "chat_name"
 
-        fun start(context: Context, chat: Chat) {
+        fun start(context: Context, chat: Chat) = context.startActivity(intent(context, chat))
+
+        fun intent(context: Context, chat: Chat): Intent {
             val intent = Intent(context, TopicsActivity::class.java)
             intent.putExtra(EXTRA_CHAT_ID, chat.id)
             intent.putExtra(EXTRA_CHAT_NAME, chat.name)
-            context.startActivity(intent)
+            return intent
         }
     }
 }

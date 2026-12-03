@@ -53,12 +53,39 @@ class LogActivity : AppCompatActivity() {
         list.requestFocus()
     }
 
+    // Phone mode (a Direct account's connection bar, Under the hood): this phone's own connection log
+    // (ConnectionLog) instead of the server's, live the same way
+    private val phone by lazy { intent.getBooleanExtra(EXTRA_PHONE, false) }
+    // The proxy writes lines in bursts (dozens in a few ms): redrawn at most every 300 ms, the weak
+    // phone shows "not responding" quickly
+    private val redrawPending = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val onPhoneLine: (Boolean) -> Unit = { phaseChanged ->
+        if (!phaseChanged && redrawPending.compareAndSet(false, true)) {
+            list.postDelayed({
+                redrawPending.set(false)
+                showPhoneLog()
+            }, 300)
+        }
+    }
+
     override fun onStart() {
         super.onStart()
-        connect()
+        if (phone) {
+            findViewById<android.widget.TextView>(R.id.log_title).setText(R.string.log_phone_title)
+            footer = getString(R.string.log_phone_live)
+            showPhoneLog()
+            ConnectionLog.listen(onPhoneLine)
+        } else connect()
+    }
+
+    private fun showPhoneLog() {
+        lines.clear()
+        lines.addAll(ConnectionLog.snapshot())
+        redraw()
     }
 
     override fun onStop() {
+        ConnectionLog.unlisten(onPhoneLine)
         retry?.cancel()
         socket?.close(1000, null)
         socket = null
@@ -156,8 +183,10 @@ class LogActivity : AppCompatActivity() {
         private const val RETRY_MS = 3000L
         private const val LOG_PRIVATE = 4003  // the server's close code (server.py LOG_PRIVATE)
 
-        fun start(activity: Activity) {
-            activity.startActivity(Intent(activity, LogActivity::class.java))
+        private const val EXTRA_PHONE = "phone"
+
+        fun start(activity: Activity, phone: Boolean = false) {
+            activity.startActivity(Intent(activity, LogActivity::class.java).putExtra(EXTRA_PHONE, phone))
         }
     }
 }

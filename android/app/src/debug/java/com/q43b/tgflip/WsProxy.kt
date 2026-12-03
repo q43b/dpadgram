@@ -34,7 +34,10 @@ object WsProxy {
         val wanted = dcList(dcIps).joinToString(",")
         server?.takeIf { it.isRunning && runningFor == wanted }?.let { return proxyFor(it.settings) }
         stop()
-        ProxyLog.sink = { level, message -> Log.i("WsProxy", "${level.name} $message") }
+        ProxyLog.sink = { level, message ->
+            Log.i("WsProxy", "${level.name} $message")
+            ConnectionSteps.proxy(message)  // the connection log screen and the bar's details
+        }
         val redirects = ProxySettings.parseDcIpList(dcList(dcIps))
         var failure: IOException? = null
         for (port in PORTS) {

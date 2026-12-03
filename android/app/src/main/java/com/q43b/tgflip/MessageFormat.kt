@@ -72,6 +72,35 @@ object MessageFormat {
         return if (line.length > length) line.take(length) + "…" else line
     }
 
+    // A message as one short line, "Anna: hi…" or "You: 🖼 Photo": the chat list's preview (after its
+    // time) and notifications. Texts are cut at `length`, names at `senderLength`.
+    fun preview(context: Context, last: LastMessage, length: Int, senderLength: Int): String {
+        val call = last.call
+        val body = when {
+            last.kind == "call" && call != null -> call(context, call, last.out)
+            last.kind == "voice" && last.voice != null -> voice(context, last.voice)
+            last.kind == "photo" -> snippet(photo(context, last.text), length)
+            last.kind == "video" -> snippet(video(context, null, last.text), length)
+            last.kind == "file" -> snippet(file(context, last.file, last.text, short = true), length)
+            last.kind == "round" -> round(context, null)
+            last.kind == "gif" -> snippet(gif(context) + if (last.text.isEmpty()) "" else ": ${last.text}", length)
+            last.kind == "poll" -> snippet(poll(context, null, last.text), length)
+            last.kind == "pin" -> pinned(context)
+            last.kind == "sticker" -> sticker(context, last.text)
+            last.kind == "media" -> context.getString(R.string.media)
+            last.kind == "event" -> context.getString(R.string.event)
+            else -> snippet(last.text, length)
+        }
+        // A call line already says who called ("Incoming" / "Outgoing")
+        val who = when {
+            last.kind == "call" -> ""
+            last.out -> "${context.getString(R.string.you)}: "
+            last.sender != null -> "${snippet(last.sender, senderLength)}: "
+            else -> ""
+        }
+        return who + body
+    }
+
     // "☎ Missed call", "☎ Outgoing video call · 2:31", ... out = I made the call
     fun call(context: Context, call: CallInfo, out: Boolean): String {
         val what = context.getString(if (call.video) R.string.call_video else R.string.call_voice)

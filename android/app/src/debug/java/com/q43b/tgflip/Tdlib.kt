@@ -77,9 +77,13 @@ object Tdlib {
             // are handled right there (TdlibLive), only the login and connection state on the main thread
             val gen = ++generation
             TdlibLive.clear()
+            TdlibNotifications.clear()
             val ref = arrayOfNulls<Client>(1)
             val me = Client.create({ update ->
-                if (gen == generation) TdlibLive.onUpdate(update)
+                if (gen == generation) {
+                    TdlibLive.onUpdate(update)
+                    TdlibNotifications.onUpdate(update)
+                }
                 if (update is TdApi.UpdateAuthorizationState || update is TdApi.UpdateConnectionState) {
                     main.post { ref[0]?.let { onUpdate(it, update) } }
                 }
@@ -101,6 +105,7 @@ object Tdlib {
         WsProxy.stop()  // the built-in proxy only runs while TDLib uses it
         auth = null
         connection = null
+        ConnectionSteps.connection(null)
         changed()
     }
 
@@ -123,6 +128,7 @@ object Tdlib {
             is TdApi.UpdateAuthorizationState -> onAuth(from, update.authorizationState)
             is TdApi.UpdateConnectionState -> {
                 connection = update.state
+                ConnectionSteps.connection(update.state)
                 changed()
             }
         }

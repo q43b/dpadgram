@@ -308,11 +308,45 @@ class SettingsGroupActivity : AppCompatActivity() {
     }
 
     // Things that save keypresses: quick phrases for now
-    private fun qolRows() = listOf(
+    private fun qolRows() = listOfNotNull(
         SettingRow(getString(R.string.setting_quick_phrases, QuickPhrases(this).load().size)) {
             QuickPhrasesEditor.show(this, ::refresh)
         },
+        if (BackgroundConnection.available) SettingRow(getString(R.string.setting_notifications, onOff(BackgroundConnection.isOn(this)))) {
+            if (BackgroundConnection.isOn(this)) {
+                BackgroundConnection.save(this, false)
+                refresh()
+            } else askNotifications()
+        } else null,
     )
+
+    // Without it, Android's battery saving (Doze) holds back the connection's wake-ups and network on
+    // many phones. Android shows its own question; once allowed, never asked again.
+    private fun askBatteryExemption() {
+        val power = getSystemService(android.os.PowerManager::class.java)
+        if (power.isIgnoringBatteryOptimizations(packageName)) return
+        runCatching {
+            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                .setData(android.net.Uri.parse("package:$packageName")))
+        }
+    }
+
+    // Turning notifications on: say what it costs first, then ask Android 13+ for the permission
+    private fun askNotifications() {
+        AlertDialog.Builder(this)
+            .setMessage(R.string.notifications_ask)
+            .setPositiveButton(R.string.notifications_turn_on) { _, _ ->
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+                askBatteryExemption()
+                BackgroundConnection.save(this, true)
+                if (!Profiles.current(this).direct) Toast.makeText(this, R.string.notifications_direct_only, Toast.LENGTH_LONG).show()
+                refresh()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show().also { Themer.apply(it) }
+    }
 
     // Settings for this phone's limits: the voice format for older Android, and whether the
     // phone shows soft key labels itself. OK switches a row on and off.

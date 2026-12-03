@@ -449,6 +449,10 @@
     <string name="no_quick_phrases">No quick phrases yet: add some in Settings</string>
     <string name="add_phrase">+ Add phrase</string>
     <string name="setting_quick_phrases">Quick phrases: %1$d</string>
+    <string name="setting_notifications">Notifications: %1$s</string>
+    <string name="notifications_ask">To get notifications, TG Flip stays connected to Telegram all the time, even with no screen open. This uses more battery and mobile data. A small notification shows while it is connected.</string>
+    <string name="notifications_turn_on">Turn on</string>
+    <string name="notifications_direct_only">Notifications work with Direct accounts only for now</string>
     <string name="app_version">TG Flip %1$s \"%2$s\"</string>
     <string name="under_the_hood_title">Under the hood</string>
     <string name="under_the_hood_live_logs">Live logs</string>
@@ -481,6 +485,10 @@
     <string name="log_offline">Not connected, trying again…</string>
     <string name="log_no_server">No server set for this connection mode</string>
     <string name="log_private">This server is shared: its log is private</string>
+    <string name="log_phone_title">Connection log: this phone</string>
+    <string name="log_phone_live">● Live: TDLib, the built-in proxy and the background connection</string>
+    <string name="under_the_hood_connection_log">Connection log</string>
+    <string name="conn_ok_log">OK: log</string>
     <string name="soft_key_release_notes">Release notes</string>
     <string name="no_browser">No browser on this phone to open the release notes</string>
     <string name="cache_keep">Keep media: %1$s</string>

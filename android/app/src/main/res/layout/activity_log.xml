@@ -9,6 +9,7 @@
     tools:context=".LogActivity">
 
     <TextView
+        android:id="@+id/log_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="8dp"
