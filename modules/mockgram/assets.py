@@ -27,7 +27,16 @@ def _jpeg(image, quality=85):
     return out.getvalue()
 
 
+# Pillow's own font has no Cyrillic (Иван got a box), so a system font that has it comes first
+_FONTS = ("arialbd.ttf", "arial.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans.ttf")
+
+
 def _font(size):
+    for name in _FONTS:
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            continue
     return ImageFont.load_default(size=size)
 
 

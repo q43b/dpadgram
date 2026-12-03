@@ -6,9 +6,11 @@ Built step by step as a way to learn Git/GitHub, async Python, APIs, authenticat
 
 ## Screenshots
 
-| Chat list | A chat | Message menu | Settings |
-|---|---|---|---|
-| ![Chat list](docs/screenshots/app-chat-list.png) | ![A chat](docs/screenshots/app-chat.png) | ![Message menu](docs/screenshots/app-message-menu.png) | ![Settings](docs/screenshots/app-settings.png) |
+| Chat list | A chat |
+|---|---|
+| ![Chat list](docs/screenshots/app-chat-list.png) | ![A chat](docs/screenshots/app-chat.png) |
+
+Taken on the Kyocera flip phone with the default Slate theme. The chats are made up: they come from Mockgram, a server module that plays a pretend Telegram for demo accounts, so no real conversations are shown.
 
 ## Features
 
