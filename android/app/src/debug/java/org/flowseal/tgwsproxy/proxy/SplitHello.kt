@@ -12,32 +12,124 @@ import javax.net.SocketFactory
 /**
  * TG Flip change (not upstream): the address the Cloudflare relays are reached at. Cloudflare
  * answers any of its sites on any of its addresses, and the mobile filter (MTS, Dec 2026)
- * throttles some Cloudflare ranges (the relays' own 104.21/172.67 among them) but not others.
- * A big site's address (cdnjs, measured in the unthrottled range) is borrowed; the TLS name
- * stays the relay's, so the certificate is checked as usual. Null: use the relay's own address.
+ * throttles some Cloudflare ranges (the relays' own 104.21/172.67 among them) but not others:
+ * there a connection opens, its first packet comes back, then nothing. So the relays borrow the
+ * address of a big Cloudflare site, chosen by a check that does what the relay traffic does
+ * (split hello, then a download longer than one packet). The TLS name stays the relay's, so the
+ * certificate is checked as usual. Null: no address passed, use the relay's own.
  */
 object CfAddress {
-    private const val BORROW_FROM = "cdnjs.cloudflare.com"
+    /** Big sites on Cloudflare whose addresses are tried, in this order (all their IPv4s). */
+    private val BORROW_FROM = listOf(
+        "cdnjs.cloudflare.com", "www.npmjs.com", "registry.npmjs.org", "unpkg.com",
+        "developers.cloudflare.com", "www.cloudflare.com",
+    )
+    /** The check downloads this from Cloudflare's speed test through the candidate address. */
+    private const val CHECK_HOST = "speed.cloudflare.com"
+    private const val CHECK_BYTES = 16_384
+    private const val CHECK_TIMEOUT_MS = 4_000
+    private const val MAX_CHECKS = 8
     private const val KEEP_MS = 10 * 60_000L
-    @Volatile private var cached: InetAddress? = null
-    @Volatile private var at = 0L
+    /** After a failure, at most this often a new check (failures can be a dead relay domain). */
+    private const val RECHECK_MIN_MS = 30_000L
+
+    private val lock = Any()
+    @Volatile private var chosen: InetAddress? = null
+    @Volatile private var checkedAt = 0L
+    private val bad = HashSet<String>()
 
     fun get(): InetAddress? {
-        val now = System.currentTimeMillis()
-        cached?.takeIf { now - at < KEEP_MS }?.let { return it }
-        return try {
-            InetAddress.getAllByName(BORROW_FROM).firstOrNull { it.address.size == 4 }?.also {
-                if (cached?.hostAddress != it.hostAddress) ProxyLog.i("CF relays via ${it.hostAddress}")
-                cached = it
-                at = now
-            }
-        } catch (_: Exception) {
-            cached
+        if (System.currentTimeMillis() - checkedAt < KEEP_MS) return chosen
+        synchronized(lock) {
+            if (System.currentTimeMillis() - checkedAt < KEEP_MS) return chosen
+            choose()
+            return chosen
         }
     }
 
     /** For RawWebSocket.connect's host. */
     fun hostFor(domain: String): String = get()?.hostAddress ?: domain
+
+    /** A relay connection through [host] failed: check again soon, without that address first. */
+    fun failed(host: String) {
+        val current = chosen ?: return
+        if (current.hostAddress != host) return
+        synchronized(lock) {
+            if (chosen?.hostAddress != host) return
+            bad.add(host)
+            checkedAt = minOf(checkedAt, System.currentTimeMillis() - KEEP_MS + RECHECK_MIN_MS)
+        }
+    }
+
+    private fun choose() {
+        val candidates = LinkedHashSet<InetAddress>()
+        for (site in BORROW_FROM) {
+            try {
+                InetAddress.getAllByName(site).filter { it.address.size == 4 }.forEach { candidates.add(it) }
+            } catch (_: Exception) {
+            }
+        }
+        // The last chosen address first while it hasn't failed; known failures last
+        val ordered = candidates.sortedBy { a ->
+            when {
+                a.hostAddress == chosen?.hostAddress && a.hostAddress !in bad -> 0
+                a.hostAddress in bad -> 2
+                else -> 1
+            }
+        }
+        var tries = 0
+        for (address in ordered) {
+            if (tries++ >= MAX_CHECKS) break
+            val took = check(address)
+            if (took != null) {
+                if (chosen?.hostAddress != address.hostAddress) {
+                    ProxyLog.i("CF relays via ${address.hostAddress} (checked: ${CHECK_BYTES / 1024} KB in $took ms)")
+                }
+                bad.remove(address.hostAddress)
+                chosen = address
+                checkedAt = System.currentTimeMillis()
+                return
+            }
+            bad.add(address.hostAddress)
+            ProxyLog.i("CF address ${address.hostAddress} failed the check")
+        }
+        if (chosen != null || tries > 0) ProxyLog.i("No borrowed CF address passed: relays use their own")
+        chosen = null
+        // Without any candidate (no DNS), try again sooner
+        checkedAt = System.currentTimeMillis() - if (candidates.isEmpty()) KEEP_MS - RECHECK_MIN_MS else 0
+    }
+
+    /** Milliseconds for a split-hello download of CHECK_BYTES through [address], or null. */
+    private fun check(address: InetAddress): Long? {
+        val started = System.currentTimeMillis()
+        return try {
+            val raw = SplitHelloSocket()
+            raw.connect(java.net.InetSocketAddress(address, 443), CHECK_TIMEOUT_MS)
+            raw.soTimeout = CHECK_TIMEOUT_MS
+            val ssl = (javax.net.ssl.SSLSocketFactory.getDefault() as javax.net.ssl.SSLSocketFactory)
+                .createSocket(raw, CHECK_HOST, 443, true) as javax.net.ssl.SSLSocket
+            ssl.use {
+                it.startHandshake()
+                it.outputStream.write(
+                    ("GET /__down?bytes=$CHECK_BYTES HTTP/1.1\r\nHost: $CHECK_HOST\r\n" +
+                        "Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII)
+                )
+                it.outputStream.flush()
+                var total = 0
+                val buf = ByteArray(8192)
+                val deadline = started + CHECK_TIMEOUT_MS
+                while (total < CHECK_BYTES && System.currentTimeMillis() < deadline) {
+                    val n = it.inputStream.read(buf)
+                    if (n < 0) break
+                    total += n
+                }
+                // Headers count too, so a whole answer is a bit more than CHECK_BYTES
+                if (total >= CHECK_BYTES) System.currentTimeMillis() - started else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 }
 
 /**

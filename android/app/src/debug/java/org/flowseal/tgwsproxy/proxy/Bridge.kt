@@ -128,11 +128,13 @@ class Bridge(
         var chosen: String? = null
         for (base in ctx.balancer.domainsForDc(dc)) {
             val domain = "kws$dc.$base"
+            val host = CfAddress.hostFor(domain)  // TG Flip: CfAddress
             try {
-                ws = RawWebSocket.connect(CfAddress.hostFor(domain), domain, timeoutMs = 10_000, secure = !ctx.settings.disableSecure)  // TG Flip: CfAddress
+                ws = RawWebSocket.connect(host, domain, timeoutMs = 10_000, secure = !ctx.settings.disableSecure)
                 chosen = base
                 break
             } catch (e: Exception) {
+                CfAddress.failed(host)  // TG Flip
                 ProxyLog.w("[${client.label}] DC$dc$mediaTag CF proxy failed: ${errStr(e)}")
             }
         }

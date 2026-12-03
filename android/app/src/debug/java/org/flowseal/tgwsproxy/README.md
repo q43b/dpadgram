@@ -11,7 +11,7 @@ miss, so a connection that comes while the pool is still filling opens its own W
 of going straight to the fallbacks (which hung for minutes where Cloudflare and TCP are blocked).
 And `proxy/SplitHello.kt` (2026-12-03, for MTS mobile data): `SplitHelloSocket` splits the TLS
 ClientHello of every Cloudflare relay connection (`RawWebSocket.connect`, the H2 OkHttp client)
-and `CfAddress` reaches the relays at cdnjs.cloudflare.com's address (used in `Bridge`,
+and `CfAddress` reaches the relays at a big Cloudflare site's address that passes a download check (used in `Bridge`,
 `CfWorkerPool`, `CfH2Transport`). Keep these when updating.
 
 TG Flip runs it inside the app for Direct mode accounts that choose "tg-ws-proxy"

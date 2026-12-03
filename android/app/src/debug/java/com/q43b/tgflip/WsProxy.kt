@@ -2,6 +2,7 @@ package com.q43b.tgflip
 
 import android.util.Log
 import org.drinkless.tdlib.TdApi
+import org.flowseal.tgwsproxy.proxy.CfAddress
 import org.flowseal.tgwsproxy.proxy.ProxyLog
 import org.flowseal.tgwsproxy.proxy.ProxyServer
 import org.flowseal.tgwsproxy.proxy.ProxySettings
@@ -46,6 +47,7 @@ object WsProxy {
             }
             server = started
             runningFor = wanted
+            Thread { CfAddress.get() }.start()  // the relay address check, before TDLib needs it
             return proxyFor(started.settings)
         }
         throw failure ?: IOException("No free port for the proxy")
