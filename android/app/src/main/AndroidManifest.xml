@@ -14,6 +14,12 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+        <!-- Calls: a ringing call's screen over the lock screen or another app -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- and its voice: call audio mode and speaker, and the microphone with the screen off -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
     <application
         android:name=".TGFlipApp"
         android:allowBackup="true"
@@ -136,6 +142,17 @@
         <activity
             android:name="com.q43b.tgflip.DirectSetupActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"
+            android:exported="false" />
+            <service
+            android:name="com.q43b.tgflip.CallService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <!-- Calls: one call screen at a time, out of the app's back stack's way when it ends -->
+        <activity
+            android:name="com.q43b.tgflip.CallActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
             android:exported="false" />
     </application>
 

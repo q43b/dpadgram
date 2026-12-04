@@ -8,7 +8,10 @@
 # (voip/*.cpp, GPL) is left out (CMakeLists.txt). Their prebuilt codec and BoringSSL archives
 # (prebuild/lib) are linked as they are. Needs NDK 27.2 (their version; WebRTC M159 is C++20).
 # The first run downloads ~700 MB and takes a while; later runs only rebuild what changed.
+# One CPU type per run: ABI=armeabi-v7a (default) or ABI=arm64-v8a (build folder ~/tgflip-calls-arm64).
 set -e
+ABI="${ABI:-armeabi-v7a}"
+[ "$ABI" = arm64-v8a ] && SUFFIX=-arm64 || SUFFIX=
 TGA_COMMIT=ac44f6f261e74c46f0775e87860fd06669e61b09  # Telegram Android, 2026-12-03
 NDK_VERSION=27.2.12479018
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -35,7 +38,7 @@ fi
 
 # CMake's source folder: Telegram's native folder as it is (links), with our CMakeLists.txt and glue
 # next to it, so the paths in their source lists (voip/..., third_party/...) work unchanged
-SRC=~/tgflip-calls/src
+SRC=~/tgflip-calls$SUFFIX/src
 rm -rf "$SRC"
 mkdir -p "$SRC"
 for e in ~/tga/TMessagesProj/jni/*; do
@@ -44,16 +47,16 @@ done
 cp "$HERE/CMakeLists.txt" "$SRC/CMakeLists.txt"
 ln -s "$HERE/src" "$SRC/tgflip"
 
-cmake -S "$SRC" -B ~/tgflip-calls/build -G "Unix Makefiles" \
+cmake -S "$SRC" -B ~/tgflip-calls$SUFFIX/build -G "Unix Makefiles" \
   -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
-  -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_static \
-  -DCMAKE_BUILD_TYPE=Release > ~/tgflip-calls/cmake.log
+  -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_static \
+  -DCMAKE_BUILD_TYPE=Release > ~/tgflip-calls$SUFFIX/cmake.log
 # Gently: 4 compilers at the lowest priority, so the PC stays usable (JOBS=16 bash build.sh for speed)
-nice -n 19 cmake --build ~/tgflip-calls/build --target tgflipcalls -j"${JOBS:-4}" 2>&1 | grep -E "error|Error|warning: unused" | head -50 || true
-test -f ~/tgflip-calls/build/libtgflipcalls.so
+nice -n 19 cmake --build ~/tgflip-calls$SUFFIX/build --target tgflipcalls -j"${JOBS:-4}" 2>&1 | grep -E "error|Error|warning: unused" | head -50 || true
+test -f ~/tgflip-calls$SUFFIX/build/libtgflipcalls.so
 
-mkdir -p "$HERE/libs/armeabi-v7a"
-"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" -o "$HERE/libs/armeabi-v7a/libtgflipcalls.so" ~/tgflip-calls/build/libtgflipcalls.so
+mkdir -p "$HERE/libs/$ABI"
+"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" -o "$HERE/libs/$ABI/libtgflipcalls.so" ~/tgflip-calls$SUFFIX/build/libtgflipcalls.so
 rm -rf "$HERE/java"
 mkdir -p "$HERE/java"
 cp -r ~/tga/TMessagesProj_Modules/webrtc/src/main/java/org "$HERE/java/"
@@ -61,4 +64,4 @@ find "$HERE/java" -name '*.md' -delete
 cp ~/tga/TMessagesProj/jni/voip/webrtc/LICENSE "$HERE/java/WEBRTC-LICENSE.txt"
 cp ~/tga/TMessagesProj/jni/tgcalls/LICENSE "$HERE/java/TGCALLS-LICENSE.txt"
 echo "tgcalls from Telegram Android $TGA_COMMIT copied into $HERE"
-ls -la "$HERE/libs/armeabi-v7a"
+ls -la "$HERE/libs/$ABI"

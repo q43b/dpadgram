@@ -16,3 +16,9 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+# Calls: native code (libtgflipcalls.so) looks these classes and their methods up by name
+-keep class org.webrtc.** { *; }
+-keep class org.jni_zero.** { *; }
+-keep class org.telegram.** { *; }
+-keep class com.q43b.tgflip.CallFeatureImpl { *; }
+-keep class com.q43b.tgflip.CallEngine { *; }

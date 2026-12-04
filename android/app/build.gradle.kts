@@ -35,8 +35,8 @@ android {
         targetSdk = 37
         // versionCode must go up with every release, or Android won't install it as an update.
         // versionName matches the git tag, without the "v" (tag v0.1.0-alpha).
-        versionCode = 65
-        versionName = "2.0.0"
+        versionCode = 66
+        versionName = "2.0.1"
         // The era's name, shown after the version (from 0.13.0-beta): Almost Liquid for
         // 0.13.0-beta to 0.17.0-beta, Melted from 1.0.0, Plasma from 2.0.0; release titles use it too
         buildConfigField("String", "CODENAME", "\"Plasma\"")
@@ -79,13 +79,22 @@ android {
         getByName("main") {
             jniLibs.directories.add("../tdlib/libs")
             jniLibs.directories.add("../stickeranim/libs")
-            java.directories.add("../tdlib/java")
-        }
-        // Voice calls, dev builds only (CallFeature.kt): tgcalls + WebRTC, and WebRTC's Java side
-        // (android/tgcalls/build.sh; git-ignored too; docs/calls-plan.md)
-        getByName("debug") {
             jniLibs.directories.add("../tgcalls/libs")
+            java.directories.add("../tdlib/java")
+            // Voice calls (CallFeature.kt): tgcalls + WebRTC, and WebRTC's Java side
+            // (android/tgcalls/build.sh; git-ignored too; docs/calls-plan.md)
             java.directories.add("../tgcalls/java")
+        }
+    }
+    // One APK per CPU type: the native libraries are big, and each phone needs only its own.
+    // armeabi-v7a = 32-bit phones (the Kyocera), arm64-v8a = every recent phone (the Pixel 8 Pro
+    // has no 32-bit support at all, so the 32-bit APK can't be installed there).
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = false
         }
     }
     buildFeatures {
