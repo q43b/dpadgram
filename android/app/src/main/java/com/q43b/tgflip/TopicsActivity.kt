@@ -58,6 +58,7 @@ class TopicsActivity : AppCompatActivity() {
         status = findViewById(R.id.status)
         topicList = findViewById(R.id.topic_list)
         connection.opensLog(this, topicList)
+        findViewById<TextView>(R.id.call_bar).followsCall(this, topicList)
         findViewById<TextView>(R.id.group_title).text = chat.name
         // One adapter for the screen's lifetime, so refreshes keep the d-pad selection
         topicAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())

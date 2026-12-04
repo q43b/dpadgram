@@ -25,6 +25,25 @@ interface DirectMode {
 
     // Keep the current account connected with no screen open (the Notifications setting), or stop that
     fun keepConnected(context: Context, on: Boolean)
+
+    // Voice call this person (docs/calls-plan.md): the call screen opens, or a short note says why not
+    fun call(activity: Activity, userId: Long)
+
+    // "☎ In a call with Anna · 0:12" while a call is being made or goes on (not while it only rings for
+    // me, nor after it ended), else null; for the call bar (CallBar.kt), which returns with openCall
+    fun callLine(context: Context): String?
+    fun openCall(activity: Activity)
+    fun listenCalls(listener: () -> Unit)
+    fun unlistenCalls(listener: () -> Unit)
+}
+
+// Calls are for Direct accounts only (a Server account's PC can't carry the voice)
+object Calling {
+    fun available(context: Context) = DirectModes.available != null && Profiles.current(context).direct
+
+    fun call(activity: Activity, userId: Long) {
+        if (available(activity)) DirectModes.available?.call(activity, userId)
+    }
 }
 
 object DirectModes {

@@ -264,7 +264,7 @@
     <string name="image_rotate">Rotate 90° clockwise</string>
     <string name="image_download">Download photo</string>
     <string name="image_downloading">Downloading the full photo…</string>
-    <string name="image_downloaded">Saved to Pictures/TG Flip</string>
+    <string name="image_downloaded">Saved to %1$s</string>
     <string name="image_download_failed">Couldn\'t download the photo</string>
     <string name="image_download_needs_10">Saving photos needs Android 10 or newer</string>
     <string name="image_zoom_hint">Zoom: Up = in, Down = out · OK = done</string>
@@ -419,7 +419,22 @@
     <string name="file_too_big">This file is too big for the phone (over 100 MB)</string>
     <string name="file_not_loaded">Could not load the file</string>
     <string name="file_needs_10">Saving files needs Android 10 or newer</string>
-    <string name="file_saved">Saved to Downloads/TG Flip</string>
+    <string name="file_saved">Saved to %1$s</string>
+    <string name="action_open_file">📂 Open file</string>
+    <string name="action_call_back">☎ Call back</string>
+    <string name="profile_call">☎ Call</string>
+    <string name="call_bar_ok">OK: back to the call</string>
+    <string name="file_already_saved">Already saved in %1$s</string>
+    <string name="file_no_app">No app on this phone opens %1$s files (it\'s saved in %2$s)</string>
+    <string name="save_place_phone">%1$s/TG Flip</string>
+    <string name="save_place_sd">the SD card\'s %1$s/TG Flip</string>
+    <string name="save_to">Save downloads to: %1$s</string>
+    <string name="save_to_phone">Phone memory</string>
+    <string name="save_to_sd">SD card</string>
+    <string name="save_to_sd_missing">SD card (not found: phone memory for now)</string>
+    <string name="save_no_sd">No SD card found</string>
+    <string name="save_needs_10">Saving downloads needs Android 10 or newer</string>
+    <string name="file_this_kind">these</string>
     <string name="file_preparing">Preparing the file…</string>
     <string name="file_sending">Sending file: %1$s of %2$s…</string>
     <string name="file_server_sending">The server is sending the file to Telegram…</string>

@@ -66,6 +66,7 @@ object Tdlib {
         stop()
         val app = context.applicationContext
         appContext = app
+        Calls.init(app)
         val begin = {
             val s = DirectSettings(app, id)
             settings = s
@@ -83,6 +84,7 @@ object Tdlib {
                 if (gen == generation) {
                     TdlibLive.onUpdate(update)
                     TdlibNotifications.onUpdate(update)
+                    Calls.onUpdate(update)
                 }
                 if (update is TdApi.UpdateAuthorizationState || update is TdApi.UpdateConnectionState) {
                     main.post { ref[0]?.let { onUpdate(it, update) } }

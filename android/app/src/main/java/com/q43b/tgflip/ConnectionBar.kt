@@ -57,8 +57,13 @@ fun TextView.opensLog(activity: Activity, list: ListView) {
             }
             keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (event.action == KeyEvent.ACTION_DOWN) {
-                    list.requestFocus()
-                    list.setSelection(0)
+                    // The call bar first, when a call goes on (CallBar.kt)
+                    val callBar = activity.findViewById<View?>(R.id.call_bar)
+                    if (callBar?.visibility == View.VISIBLE) callBar.requestFocus()
+                    else {
+                        list.requestFocus()
+                        list.setSelection(0)
+                    }
                 }
                 true
             }

@@ -95,12 +95,22 @@ class ProfileActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.profile_name).text = p?.name?.ifEmpty { null } ?: name
         showPhoto()
         adapter.clear()
+        actions.clear()
+        fun row(text: String, action: (() -> Unit)? = null) { adapter.add(text); actions += action }
         if (p != null) {
-            adapter.add(getString(R.string.profile_username, p.username?.let { "@$it" } ?: getString(R.string.profile_no_username)))
-            adapter.add(getString(R.string.profile_phone, p.phone ?: getString(R.string.profile_hidden)))
+            row(getString(R.string.profile_username, p.username?.let { "@$it" } ?: getString(R.string.profile_no_username)))
+            row(getString(R.string.profile_phone, p.phone ?: getString(R.string.profile_hidden)))
+            // Direct accounts can call people (not bots)
+            if (!p.bot && Calling.available(this)) row(getString(R.string.profile_call)) { Calling.call(this, userId) }
         }
-        if (canMessage) adapter.add(getString(R.string.profile_send_message))
+        if (canMessage) row(getString(R.string.profile_send_message)) {
+            ChatActivity.start(this, Chat(userId, p?.name?.ifEmpty { null } ?: name, unread = 0, forum = false))
+            finish()
+        }
     }
+
+    // What OK on each row does (null: nothing), in the adapter's order
+    private val actions = mutableListOf<(() -> Unit)?>()
 
     private fun showPhoto() {
         val p = profile
@@ -108,11 +118,7 @@ class ProfileActivity : AppCompatActivity() {
     }
 
     private fun onRowChosen(position: Int) {
-        if (canMessage && position == adapter.count - 1) {
-            val p = profile
-            ChatActivity.start(this, Chat(userId, p?.name?.ifEmpty { null } ?: name, unread = 0, forum = false))
-            finish()
-        }
+        actions.getOrNull(position)?.invoke()
     }
 
     companion object {

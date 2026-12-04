@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -67,14 +67,18 @@ android {
             // Direct mode's animated stickers (android/stickeranim/build.sh; libs/ git-ignored too)
             jniLibs.directories.add("../stickeranim/libs")
             java.directories.add("../tdlib/java")
+            // The voice part of calls: tgcalls + WebRTC, and WebRTC's Java side (android/tgcalls/build.sh;
+            // both git-ignored; docs/calls-plan.md)
+            jniLibs.directories.add("../tgcalls/libs")
+            java.directories.add("../tgcalls/java")
         }
     }
     buildFeatures {
         buildConfig = true  // BuildConfig.VERSION_NAME, sent to the server
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 }
 

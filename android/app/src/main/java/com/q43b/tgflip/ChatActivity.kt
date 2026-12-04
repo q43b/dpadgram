@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.text.Layout
 import android.text.SpannableString
 import android.text.SpannableStringBuilder
@@ -95,9 +96,16 @@ class ChatActivity : AppCompatActivity() {
         MessageAction(R.string.action_play_round, isAvailable = { it.round != null }) {
             VideoActivity.start(this, chatId, it.id, round = true)
         },
+        // A call line in a private chat: call them (back). Direct accounts only (Calling)
+        MessageAction(R.string.action_call_back, isAvailable = { it.call != null && isPrivateChat() && Calling.available(this) }) {
+            Calling.call(this, chatId)
+        },
         // In a group: ask Telegram who has read my message (it only tells for small groups, recent messages)
         MessageAction(R.string.action_request_reads, isAvailable = { it.out && it.call == null && !isPrivateChat() && !isChannel() }) {
             requestReads(it)
+        },
+        MessageAction(R.string.action_open_file, isAvailable = { it.file != null }) {
+            downloadFile(it, open = true)
         },
         MessageAction(R.string.action_download_file, isAvailable = { it.file != null }) {
             downloadFile(it)
@@ -219,6 +227,7 @@ class ChatActivity : AppCompatActivity() {
         status = findViewById(R.id.status)
         messageList = findViewById(R.id.message_list)
         messageList.wrapsDown = false  // Down on the newest message goes to the message box
+        findViewById<TextView>(R.id.call_bar).followsCall(this, messageList)  // back to a call
         findViewById<TextView>(R.id.chat_title).text = intent.getStringExtra(EXTRA_TITLE)
         pinnedBar = findViewById(R.id.pinned_bar)
         pinnedBar.setOnClickListener { showPinned() }  // touchscreens; the d-pad goes through F2 > Pinned messages
@@ -326,6 +335,11 @@ class ChatActivity : AppCompatActivity() {
             if (event.action == KeyEvent.ACTION_UP) {
                 GroupInfoActivity.start(this, chatId, intent.getStringExtra(EXTRA_CHAT_NAME).orEmpty())
             }
+            return true
+        }
+        // The phone's CALL key in a private chat calls that person (Direct accounts: Calling)
+        if (event.keyCode == KeyEvent.KEYCODE_CALL && isPrivateChat() && Calling.available(this)) {
+            if (event.action == KeyEvent.ACTION_UP) Calling.call(this, chatId)
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -471,10 +485,11 @@ class ChatActivity : AppCompatActivity() {
         }
     }
 
-    // OK on a file: the server gets it from Telegram, then it is saved in Downloads/TG Flip
-    // (through the media store, no permission needed from Android 10 on), where the phone's
-    // own file manager finds it. The status line follows both steps.
-    private fun downloadFile(message: Message) {
+    // A file: the server gets it from Telegram, then it is saved in Downloads/TG Flip (through
+    // the media store, no permission needed from Android 10 on), where the phone's own file
+    // manager finds it. The status line follows both steps. With open, the phone's app for that
+    // type then opens it. A copy saved before is used again while the phone still has it.
+    private fun downloadFile(message: Message, open: Boolean = false) {
         val info = message.file ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             showStatus(getString(R.string.file_needs_10))
@@ -482,6 +497,15 @@ class ChatActivity : AppCompatActivity() {
             return
         }
         if (downloadingFile) return
+        val known = FileSender.savedCopy(this, chatId, message.id)
+        if (known != null) {
+            if (open) openSavedFile(known, info) else {
+                val text = getString(R.string.file_already_saved, SaveLocation.placeOf(this, known, Environment.DIRECTORY_DOWNLOADS))
+                showStatus(text)
+                hideStatusLater(text)
+            }
+            return
+        }
         if (info.size > FileSender.MAX_BYTES) {
             showStatus(getString(R.string.file_too_big))
             hideStatusLater(getString(R.string.file_too_big))
@@ -491,6 +515,7 @@ class ChatActivity : AppCompatActivity() {
         showStatus(getString(R.string.file_server_fetching))
         val temp = File(cacheDir, "download_${chatId}_${message.id}.part")
         var lastProgress = 0L
+        var savedUri: Uri? = null
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 try {
@@ -505,8 +530,11 @@ class ChatActivity : AppCompatActivity() {
                             }
                         }
                     }
-                    FileSender.saveToDownloads(this@ChatActivity, temp, info.name.ifEmpty { "TGFlip_${chatId}_${message.id}${info.ext}" }, info.mime)
-                    getString(R.string.file_saved)
+                    val uri = FileSender.saveToDownloads(this@ChatActivity, temp,
+                        info.name.ifEmpty { "TGFlip_${chatId}_${message.id}${info.ext}" }, FileSender.mimeOf(info.mime, info.ext))
+                    FileSender.remember(this@ChatActivity, chatId, message.id, uri)
+                    savedUri = uri
+                    getString(R.string.file_saved, SaveLocation.placeOf(this@ChatActivity, uri, Environment.DIRECTORY_DOWNLOADS))
                 } catch (e: TooBigException) {
                     getString(R.string.file_too_big)
                 } catch (e: IOException) {
@@ -516,8 +544,27 @@ class ChatActivity : AppCompatActivity() {
                 }
             }
             downloadingFile = false
-            showStatus(result)
-            hideStatusLater(result)
+            val uri = savedUri
+            if (open && uri != null) openSavedFile(uri, info) else {
+                showStatus(result)
+                hideStatusLater(result)
+            }
+        }
+    }
+
+    // Hands the saved copy to the phone's app for its type (read access to that one file only)
+    private fun openSavedFile(uri: Uri, info: FileInfo) {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, FileSender.mimeOf(info.mime, info.ext))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            startActivity(intent)
+            status.visibility = View.GONE
+        } catch (e: ActivityNotFoundException) {
+            val text = getString(R.string.file_no_app, info.ext.ifEmpty { getString(R.string.file_this_kind) },
+                SaveLocation.placeOf(this, uri, Environment.DIRECTORY_DOWNLOADS))
+            showStatus(text)
+            hideStatusLater(text)
         }
     }
 
@@ -995,7 +1042,8 @@ class ChatActivity : AppCompatActivity() {
             m.image != null -> ImageActivity.start(this, chatId, m.id)
             m.video != null -> VideoActivity.start(this, chatId, m.id)
             m.round != null -> VideoActivity.start(this, chatId, m.id, round = true)
-            m.file != null -> downloadFile(m)
+            m.file != null -> downloadFile(m, open = true)
+            m.call != null -> if (isPrivateChat()) Calling.call(this, chatId)
             m.voice != null -> if (voice.currentId == m.id) voice.stop() else voice.play(chatId, m.id)
             m.gif != null -> VideoActivity.start(this, chatId, m.id, gif = true)
             m.poll != null -> openPoll.launch(Triple(chatId, m.id, m.poll))
@@ -1908,11 +1956,11 @@ class ChatActivity : AppCompatActivity() {
         private const val PAGE_SIZE = 20
         private const val RUN_GAP_MS = 10 * 60 * 1000L  // a longer pause starts a new run (the name again)
         private const val BUBBLE_TIME_SIZE = 0.8f
-        private const val MEDIA_ACTIONS = 9  // the first MAIN_ACTIONS are the media's own actions
+        private const val MEDIA_ACTIONS = 10  // the first MAIN_ACTIONS are the media's own actions
         // The message menu's short list, in this order (when they apply); the rest is under "More…"
         private val MAIN_ACTIONS = listOf(
             R.string.action_view_photo, R.string.action_play_video, R.string.action_play_round, R.string.action_play,
-            R.string.action_stop, R.string.action_download_file, R.string.action_view_sticker, R.string.action_play_gif,
+            R.string.action_stop, R.string.action_open_file, R.string.action_call_back, R.string.action_view_sticker, R.string.action_play_gif,
             R.string.action_open_poll, R.string.action_reply, R.string.action_edit, R.string.action_forward,
         )
         private const val OLDER_ROW = -1  // "Load older messages…"

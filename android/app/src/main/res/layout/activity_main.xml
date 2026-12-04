@@ -8,6 +8,7 @@
     tools:context=".MainActivity">
 
     <include layout="@layout/connection_bar" />
+    <include layout="@layout/call_bar" />
 
     <TextView
         android:id="@+id/status"

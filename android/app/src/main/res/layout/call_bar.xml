@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "☎ In a call with Anna · 0:12" under the connection bar while a call goes on with its screen
+     closed; OK or a tap returns to it. CallBar.kt shows, hides and updates it. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/call_bar"
+    android:tag="theme:connection"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="2dp"
+    android:textColor="@color/white"
+    android:visibility="gone" />

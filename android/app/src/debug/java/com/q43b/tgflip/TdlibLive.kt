@@ -27,14 +27,12 @@ object TdlibLive {
     // The reactions last seen per message: TDLib's "interaction info" also changes with every view and
     // reply count (channels: all the time); only a change of the reactions is an event, as from the server
     private val reactionsSeen = ConcurrentHashMap<String, String>()
-    private val ringing = ConcurrentHashMap.newKeySet<Int>()  // incoming calls ringing now
     // A forum's unread (the sum of its topics', TdlibBackend) with when it was counted; forgotten
     // when something happens in it
     val forumUnread = ConcurrentHashMap<Long, Pair<Long, Int>>()
     private val topicRead = ConcurrentHashMap<String, Long>()  // "chat:topic" -> last read incoming message
 
     fun clear() {
-        ringing.clear()
         forumUnread.clear()
         topicRead.clear()
         TdlibJson.chats.clear()
@@ -141,19 +139,9 @@ object TdlibLive {
                     broadcast(JSONObject().put("type", "read").put("chat_id", update.chatId))
                 }
             }
-            // Someone calling me (live.py on_phone_call): ringing while pending, ended in any other state.
-            // TDLib repeats "pending" as the call gets set up, so each call rings once.
-            is TdApi.UpdateCall -> {
-                val call = update.call
-                if (call.isOutgoing) return
-                if (call.state is TdApi.CallStatePending) {
-                    if (ringing.add(call.id)) broadcast(JSONObject().put("type", "call_ringing").put("call_id", call.id)
-                        .put("chat_id", call.userId).put("name", TdlibJson.userName(TdlibJson.users[call.userId]))
-                        .put("video", call.isVideo))
-                } else if (ringing.remove(call.id)) {
-                    broadcast(JSONObject().put("type", "call_ended").put("call_id", call.id))
-                }
-            }
+            // Calls: unlike the server (live.py on_phone_call), no call_ringing/call_ended events here.
+            // A Direct account has its own call screen (Calls, CallActivity), so the in-app
+            // "answer on another device" alert (IncomingCallAlert) isn't needed.
             // TDLib also "deletes" messages it only forgets from its cache; those aren't news
             is TdApi.UpdateDeleteMessages -> if (update.isPermanent && !update.fromCache) {
                 broadcast(JSONObject().put("type", "deleted").put("chat_id", update.chatId)

@@ -1,6 +1,7 @@
 package com.q43b.tgflip
 
 import android.content.Intent
+import android.os.Build
 import android.text.InputType
 import android.text.format.Formatter
 import android.widget.Toast
@@ -50,10 +51,25 @@ object CacheMenu {
                 confirm(activity, R.string.cache_clear_stickers_confirm) { clearStickers(activity, refresh) }
             },
         )
+        // Where downloaded files and photos go (SaveLocation); OK switches between the two
+        val sd = SaveLocation.sdVolume(activity)
+        val wantsSd = SaveLocation.wantsSd(activity)
+        val saveTo = SettingRow(activity.getString(R.string.save_to, activity.getString(when {
+            !wantsSd -> R.string.save_to_phone
+            sd == null -> R.string.save_to_sd_missing
+            else -> R.string.save_to_sd
+        }))) {
+            when {
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ->
+                    Toast.makeText(activity, R.string.save_needs_10, Toast.LENGTH_SHORT).show()
+                !wantsSd && sd == null -> Toast.makeText(activity, R.string.save_no_sd, Toast.LENGTH_SHORT).show()
+                else -> { SaveLocation.setWantsSd(activity, !wantsSd); refresh() }
+            }
+        }
         val all = SettingRow(activity.getString(R.string.cache_clear_all)) {
             confirm(activity, R.string.cache_clear_all_confirm) { clearEverything(activity) }
         }
-        return media + stickers + all
+        return listOf(saveTo) + media + stickers + all
     }
 
     // The usual choices, then "Custom…" for any number of days; save stores the choice

@@ -40,3 +40,6 @@ android/tdlib/libs/
 android/tdlib/java/
 # Direct mode's animated stickers, made by android/stickeranim/build.sh
 android/stickeranim/libs/
+# The voice part of calls (tgcalls + WebRTC) and WebRTC's Java side, made by android/tgcalls/build.sh
+android/tgcalls/libs/
+android/tgcalls/java/

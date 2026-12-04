@@ -93,4 +93,45 @@
     <string name="notifications_more">%1$d new messages</string>
     <string name="notifications_hidden">New message</string>
     <string name="notifications_call">☎ Missed call</string>
+
+    <!-- Calls (CallActivity, Calls) -->
+    <string name="call_incoming">☎ Incoming call</string>
+    <string name="call_calling">Calling…</string>
+    <string name="call_ringing">Ringing…</string>
+    <string name="call_exchanging_keys">Exchanging encryption keys…</string>
+    <string name="call_ending">Ending the call…</string>
+    <string name="call_ended">Call ended</string>
+    <string name="call_declined">Call declined</string>
+    <string name="call_you_declined">You declined the call</string>
+    <string name="call_no_answer">No answer</string>
+    <string name="call_missed">Missed call</string>
+    <string name="call_disconnected">The connection was lost</string>
+    <string name="call_failed">The call failed: %1$s</string>
+    <string name="call_decline">Decline</string>
+    <string name="call_hang_up">Hang up</string>
+    <string name="call_ok_answers">OK: answer</string>
+    <string name="call_no_answer_yet">TG Flip can\'t take calls yet (the sound part is coming): answer on another device</string>
+    <string name="call_no_sound_yet">No sound yet: TG Flip\'s sound part is coming</string>
+    <string name="call_back_title">During a call</string>
+    <string name="call_back_end">End the call</string>
+    <string name="call_back_app">Back to the app (the call goes on)</string>
+    <string name="call_channel_ongoing">Ongoing call</string>
+    <string name="call_ongoing">☎ In a call with %1$s</string>
+    <string name="call_ongoing_tap">Tap to return to the call</string>
+    <string name="call_already">You\'re already in a call</string>
+    <string name="call_privacy">This person doesn\'t accept calls from you</string>
+    <string name="call_cant">Can\'t call: %1$s</string>
+    <string name="call_bar">☎ In a call with %1$s · %2$s</string>
+    <string name="call_bar_connecting">connecting…</string>
+    <string name="call_connecting">Connecting…</string>
+    <string name="call_reconnecting">Reconnecting…</string>
+    <string name="call_muted">muted</string>
+    <string name="call_on_speaker">speaker</string>
+    <string name="call_menu_title">During a call</string>
+    <string name="call_mute">🔇 Mute the microphone</string>
+    <string name="call_unmute">🎤 Unmute the microphone</string>
+    <string name="call_speaker">🔊 Loudspeaker</string>
+    <string name="call_earpiece">📞 Back to the earpiece</string>
+    <string name="call_needs_microphone">A call needs the microphone: the call was declined</string>
+    <string name="call_allow_microphone">Allow the microphone, then call again</string>
 </resources>

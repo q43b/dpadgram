@@ -161,11 +161,16 @@ object TdlibNotifications {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOngoing(true)
-            .setContentIntent(openChat(c, id, call.userId, name, TdlibJson.chats[call.userId]))
+            // The call screen (Calls, CallActivity): over the lock screen or another app, and on a tap
+            .setFullScreenIntent(callScreen(c, id), true)
+            .setContentIntent(callScreen(c, id))
             .build()
         runCatching { manager.notify(id, notification) }
         Log.i(TAG, "Ringing: a call from ${call.userId}")
     }
+
+    private fun callScreen(c: Context, id: Int): PendingIntent = PendingIntent.getActivity(c, id,
+        CallActivity.intent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     private fun missed(c: Context, call: TdApi.Call) {
         val name = TdlibJson.userName(TdlibJson.users[call.userId]).ifEmpty { c.getString(R.string.someone) }

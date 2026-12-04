@@ -211,7 +211,10 @@ class ImageActivity : AppCompatActivity() {
                 }
             }
             downloading = false
-            toast(if (saved) R.string.image_downloaded else R.string.image_download_failed)
+            if (saved) Toast.makeText(this@ImageActivity, getString(R.string.image_downloaded,
+                SaveLocation.place(this@ImageActivity, SaveLocation.volume(this@ImageActivity), Environment.DIRECTORY_PICTURES)),
+                Toast.LENGTH_SHORT).show()
+            else toast(R.string.image_download_failed)
         }
     }
 
@@ -224,7 +227,7 @@ class ImageActivity : AppCompatActivity() {
             put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/$SAVE_FOLDER")
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
-        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        val uri = contentResolver.insert(MediaStore.Images.Media.getContentUri(SaveLocation.volume(this)), values)
             ?: throw IOException("Can't save pictures")
         try {
             val out = contentResolver.openOutputStream(uri) ?: throw IOException("Can't save pictures")

@@ -89,6 +89,7 @@ class MainActivity : AppCompatActivity() {
         status = findViewById(R.id.status)
         chatList = findViewById(R.id.chat_list)
         connection.opensLog(this, chatList)  // Up from the first row, then OK: the connection log
+        findViewById<TextView>(R.id.call_bar).followsCall(this, chatList)  // above it: back to a call
         // One adapter for the screen's lifetime, so refreshes keep the d-pad selection.
         // A photo that arrives redraws the rows.
         photos = PhotoLoader(this, lifecycleScope) { chatAdapter.notifyDataSetChanged() }
