@@ -13,6 +13,8 @@ data class Chat(
     val forum: Boolean,
     val last: LastMessage? = null,
     val photo: String? = null,
+    // Found by search (2.0): a public group or channel I haven't joined
+    val public: Boolean = false,
 ) {
     // Same keys as the server sends, so saved chats read back with fromJson
     fun toJson(): JSONObject = JSONObject()
@@ -28,6 +30,7 @@ data class Chat(
             forum = json.optBoolean("forum"),
             last = json.optJSONObject("last")?.let(LastMessage::fromJson),
             photo = if (json.isNull("photo")) null else json.getString("photo"),
+            public = json.optBoolean("public"),
         )
     }
 }
@@ -63,5 +66,13 @@ data class LastMessage(
             voice = json.optJSONObject("voice")?.let(VoiceInfo::fromJson),
             file = json.optJSONObject("file")?.let(FileInfo::fromJson),
         )
+    }
+}
+
+// A message found by search, with the chat it is in (server: /search_messages)
+data class SearchHit(val chat: Chat, val message: Message) {
+    companion object {
+        fun fromJson(json: JSONObject) =
+            SearchHit(Chat.fromJson(json.getJSONObject("chat")), Message.fromJson(json.getJSONObject("message")))
     }
 }

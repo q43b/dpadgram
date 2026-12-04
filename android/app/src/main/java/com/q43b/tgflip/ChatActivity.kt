@@ -17,6 +17,7 @@ import android.text.SpannableStringBuilder
 import android.text.format.Formatter
 import android.graphics.drawable.Drawable
 import android.text.Spanned
+import android.text.TextUtils
 import android.text.style.AlignmentSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.ImageSpan
@@ -55,6 +56,14 @@ import java.io.IOException
 // Opening a chat does not mark it as read: that sends a read receipt, so it stays a deliberate action.
 class ChatActivity : AppCompatActivity() {
     private lateinit var connection: TextView
+    private lateinit var chatTitle: TextView
+    // Typing and online status in the header (2.0, Presence.kt)
+    private val typing = TypingTracker { updateHeader() }
+    private var personStatus: UserStatus? = null  // private chats: the other person's
+    private var presenceTicker: Job? = null
+    private var typedAt = 0L  // the message box last changed
+    private var sentAction: String? = null  // what Telegram was last told I'm doing
+    private var sentActionAt = 0L
     private lateinit var status: TextView
     private lateinit var messageList: OkListView
     private lateinit var messageAdapter: ArrayAdapter<CharSequence>
@@ -78,6 +87,8 @@ class ChatActivity : AppCompatActivity() {
     private lateinit var messageInput: EditText
     private lateinit var softKeys: SoftKeyBar
     private val messages = mutableListOf<Message>()
+    private var loadJob: Job? = null  // the page load in flight (loadMessages)
+    private var pendingGoTo: Long? = null  // opened from search: the message to go to
     private var messageLimit = PAGE_SIZE  // grows by a page with each "Load older messages"
     private var hasOlder = false  // the "Load older messages" row is shown
     private var unread = 0
@@ -166,6 +177,11 @@ class ChatActivity : AppCompatActivity() {
     private val pickPhoto = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         result.data?.data?.let(::chooseHowToSend)
     }
+    // Search in this chat (F2 > Search): the chosen message gets highlighted, loading older pages to it
+    private val searchHere = registerForActivityResult(SearchActivity.PickMessage()) { id ->
+        if (id != null) goToFound(id)
+    }
+
     private val pickSticker = registerForActivityResult(StickerPickerActivity.Pick()) { sticker ->
         sticker?.let(::sendSticker)
     }
@@ -208,6 +224,7 @@ class ChatActivity : AppCompatActivity() {
         style = ChatStyle.load(this)
         cache = LocalCache(this)
         chatId = intent.getLongExtra(EXTRA_CHAT_ID, 0)
+        if (savedInstanceState == null && intent.hasExtra(EXTRA_GO_TO)) pendingGoTo = intent.getLongExtra(EXTRA_GO_TO, 0)
         if (intent.hasExtra(EXTRA_TOPIC_ID)) topicId = intent.getLongExtra(EXTRA_TOPIC_ID, 0)
         voice = VoicePlayer(this, lifecycleScope, ::refreshRow).also { it.api = api }
         // Animated (Settings > Stickers, since 0.16.0-beta): animated and video stickers play
@@ -228,7 +245,8 @@ class ChatActivity : AppCompatActivity() {
         messageList = findViewById(R.id.message_list)
         messageList.wrapsDown = false  // Down on the newest message goes to the message box
         findViewById<TextView>(R.id.call_bar).followsCall(this, messageList)  // back to a call
-        findViewById<TextView>(R.id.chat_title).text = intent.getStringExtra(EXTRA_TITLE)
+        chatTitle = findViewById(R.id.chat_title)
+        updateHeader()
         pinnedBar = findViewById(R.id.pinned_bar)
         pinnedBar.setOnClickListener { showPinned() }  // touchscreens; the d-pad goes through F2 > Pinned messages
         // Sticker pictures under sticker messages, unless Settings says data saver
@@ -254,6 +272,11 @@ class ChatActivity : AppCompatActivity() {
         // OK on the keypad sends. We act on key-up and swallow key-down too,
         // so one press can never send twice.
         messageInput = findViewById(R.id.message_input)
+        messageInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { typedAt = System.currentTimeMillis() }
+        })
         // Up from the box into the messages closes it again while it is empty
         messageInput.setOnFocusChangeListener { _, focused ->
             if (!focused && messageInput.text.isBlank()) messageInput.post { hideWriter(toList = false) }
@@ -299,10 +322,21 @@ class ChatActivity : AppCompatActivity() {
             if (messages.isEmpty()) {
                 withContext(Dispatchers.IO) { cache.loadMessages(chatId, topicId) }?.let(::showMessages)
             }
-            loadMessages(quiet = false)
+            loadStatus()
+            val goTo = pendingGoTo
+            pendingGoTo = null
+            if (goTo != null) goToFound(goTo) else loadMessages(quiet = false)
             loadPinned()
         }
         refreshUnread()  // may have changed while the app was in the background
+        messageList.post { updateReadKey() }  // once started: without Quiet reading, opening marks it read
+        api.chatShown(chatId, true)
+        presenceTicker = lifecycleScope.launch {
+            while (true) {
+                tellWhatImDoing()
+                delay(1000)
+            }
+        }
     }
 
     override fun onStop() {
@@ -310,6 +344,10 @@ class ChatActivity : AppCompatActivity() {
         gifPlayer.stop()
         voice.stop()
         recorder.cancel()
+        presenceTicker?.cancel()
+        api.chatShown(chatId, false)
+        tellWhatImDoing(leaving = true)
+        typing.clear()
         live?.stop()
         live = null
         super.onStop()
@@ -348,6 +386,61 @@ class ChatActivity : AppCompatActivity() {
     // People's ids are positive, groups' and channels' negative (Telethon's peer ids)
     private fun isPrivateChat() = chatId > 0
 
+    // The header: the chat's name, then who is typing, or in a private chat the person's online status
+    private fun updateHeader() {
+        val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
+        val topic = topicId?.takeIf { it != Topic.GENERAL_ID }
+        val sub = Presence.typingText(this, typing.typers(chatId, topic), group = !isPrivateChat())
+            ?: if (isPrivateChat()) Presence.statusText(this, personStatus) else null
+        if (sub == null) {
+            chatTitle.text = title
+            return
+        }
+        val line = SpannableString(" · $sub")
+        line.setSpan(RelativeSizeSpan(0.8f), 0, line.length, 0)
+        line.setSpan(StyleSpan(android.graphics.Typeface.NORMAL), 0, line.length, 0)
+        line.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).textSecondary), 0, line.length, 0)
+        chatTitle.text = TextUtils.concat(title, line)
+    }
+
+    // A private chat's person: online or last seen (asked on open and after reconnects; live after that)
+    private fun loadStatus() {
+        if (!isPrivateChat()) return
+        lifecycleScope.launch {
+            val status = runCatching { withContext(Dispatchers.IO) { api.getProfile(chatId) } }.getOrNull()?.status ?: return@launch
+            personStatus = status
+            updateHeader()
+        }
+    }
+
+    // Tells the chat I'm recording a voice message, or typing (the box changed in the last few seconds),
+    // as Telegram's apps do; repeated while it lasts, since Telegram shows it for about 6 s. A recording
+    // that ends without sending is cancelled at once.
+    private fun tellWhatImDoing(leaving: Boolean = false) {
+        val now = System.currentTimeMillis()
+        val action = when {
+            leaving || QuietReading.isOn(this) -> null
+            recorder.isRecording -> "voice"
+            now - typedAt < TYPING_SHOWN_MS && messageInput.text.isNotBlank() -> "typing"
+            else -> null
+        }
+        val send = when {
+            action != null && (action != sentAction || now - sentActionAt > REPEAT_ACTION_MS) -> action
+            action == null && sentAction == "voice" -> "cancel"
+            else -> null
+        }
+        if (action == null) sentAction = null
+        if (send == null) return
+        if (action != null) {
+            sentAction = action
+            sentActionAt = now
+        }
+        val api = api
+        val chatId = chatId
+        val topicId = topicId
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { api.sendTyping(chatId, topicId, send) } }
+    }
+
     // Whose profile "View profile" opens: the sender in a group, the other person in a
     // private chat; null for my own messages and channel posts
     private fun senderOf(message: Message): Long? = when {
@@ -374,7 +467,6 @@ class ChatActivity : AppCompatActivity() {
     // a quick phrase in the middle; the chat's pinned messages, the highlighted sticker's pack, and the
     // chat's info (a group's, or the person's profile) at the bottom
     private fun showSoftKeyMenu() {
-        val sticker = focusedRef()?.let { messages[it.messageIndex] }?.takeIf { it.sticker != null }
         KeyGrid.show(this, getString(R.string.soft_key_menu), listOf(
             KeyGrid.Item("🖼", getString(R.string.grid_photo)) { startPick(pickPhoto, "image/*") },
             KeyGrid.Item("🎬", getString(R.string.grid_video)) { startPick(pickVideo, "video/*") },
@@ -383,8 +475,8 @@ class ChatActivity : AppCompatActivity() {
             KeyGrid.Item("🏷", getString(R.string.grid_sticker)) { pickSticker.launch(null) },
             KeyGrid.Item("💬", getString(R.string.grid_phrase)) { showQuickPhrases() },
             KeyGrid.Item("📌", getString(R.string.grid_pinned), enabled = pinnedMessages.isNotEmpty()) { showPinned() },
-            KeyGrid.Item("📦", getString(R.string.grid_pack), enabled = sticker != null) {
-                sticker?.let { pickSticker.launch(StickerPickerActivity.PackOf(it.sticker!!.id, chatId, it.id)) }
+            KeyGrid.Item("🔍", getString(R.string.grid_search)) {
+                searchHere.launch(SearchActivity.InChat(chatId, topicId, intent.getStringExtra(EXTRA_CHAT_NAME).orEmpty()))
             },
             KeyGrid.Item("👥", getString(R.string.grid_info)) { showChatInfo() },
         ))
@@ -866,28 +958,38 @@ class ChatActivity : AppCompatActivity() {
         hideStatusLater(getString(R.string.copied))
     }
 
-    // Does nothing while there is nothing unread, like the web version
-    private fun markAsRead() {
+    // Does nothing while there is nothing unread, like the web version. silent: without Quiet reading the
+    // chat marks itself read as it opens and as messages come, with no status lines about it.
+    private fun markAsRead(silent: Boolean = false) {
         if (markingRead || unread == 0) return
         markingRead = true
-        showStatus(getString(R.string.marking_read))
+        if (!silent) showStatus(getString(R.string.marking_read))
         lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) { api.markRead(chatId, topicId) }
                 unread = 0
                 updateReadKey()
-                showStatus(getString(R.string.marked_read))
-                hideStatusLater(getString(R.string.marked_read))
+                if (!silent) {
+                    showStatus(getString(R.string.marked_read))
+                    hideStatusLater(getString(R.string.marked_read))
+                }
             } catch (e: IOException) {
-                showStatus(getString(R.string.error_mark_read))
+                if (!silent) showStatus(getString(R.string.error_mark_read))
             } finally {
                 markingRead = false
             }
         }
     }
 
+    // Quiet reading (QuietReading.kt): F1 "Mark as read (N)" while there is something unread. Otherwise, as
+    // in Telegram's own apps, the chat is marked read while it's on screen.
     private fun updateReadKey() {
-        softKeys.setLeft(if (unread > 0) getString(R.string.soft_key_mark_read, unread) else null)
+        if (QuietReading.isOn(this)) {
+            softKeys.setLeft(if (unread > 0) getString(R.string.soft_key_mark_read, unread) else null)
+            return
+        }
+        softKeys.setLeft(null)
+        if (unread > 0 && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) markAsRead(silent = true)
     }
 
     // Asks the server for this chat's (or topic's) unread count. Only the chat and topic
@@ -1069,12 +1171,22 @@ class ChatActivity : AppCompatActivity() {
 
     // Highlights a message, loading older pages until it shows up (at most MAX_SEARCH_PAGES); keepId: the
     // message to keep highlighted meanwhile (null: wherever the highlight is)
-    private fun goToMessage(originalId: Long, keepId: Long?) {
-        if (highlight(originalId)) return
+    // step: how many more messages each page asks for (search jumps further back than replies do)
+    private fun goToMessage(
+        originalId: Long, keepId: Long?, step: Int = PAGE_SIZE,
+        looking: Int = R.string.searching_original, notFound: Int = R.string.original_not_found,
+    ) {
+        // A page load still on its way would put the highlight back on the newest message
+        val interrupted = loadJob?.isActive == true
+        loadJob?.cancel()
+        if (highlight(originalId)) {
+            if (interrupted) loadMessages(quiet = true, keepId = originalId)
+            return
+        }
         lifecycleScope.launch {
-            showStatus(getString(R.string.searching_original))
+            showStatus(getString(looking))
             for (page in 1..MAX_SEARCH_PAGES) {
-                messageLimit += PAGE_SIZE
+                messageLimit += step
                 val loaded = try {
                     withContext(Dispatchers.IO) {
                         api.getMessages(chatId, topicId, messageLimit).also { cache.saveMessages(chatId, topicId, it) }
@@ -1088,9 +1200,13 @@ class ChatActivity : AppCompatActivity() {
                 if (found) return@launch  // showMessages also hid the status line
                 if (!hasOlder) break  // reached the start of the chat
             }
-            showStatus(getString(R.string.original_not_found))
+            showStatus(getString(notFound))
         }
     }
+
+    // A message found by search, here or from the search screen
+    private fun goToFound(id: Long) =
+        goToMessage(id, keepId = null, step = SEARCH_STEP, looking = R.string.search_going, notFound = R.string.search_too_far)
 
     // Moves the highlight to a loaded message; false if it isn't loaded
     private fun highlight(id: Long): Boolean {
@@ -1104,7 +1220,7 @@ class ChatActivity : AppCompatActivity() {
     // keepId: the message to highlight afterwards; null = the newest, at the bottom
     private fun loadMessages(quiet: Boolean, keepId: Long? = null) {
         if (!quiet) showStatus(getString(R.string.loading_messages))
-        lifecycleScope.launch {
+        loadJob = lifecycleScope.launch {
             try {
                 val loaded = withContext(Dispatchers.IO) {
                     api.getMessages(chatId, topicId, messageLimit).also { cache.saveMessages(chatId, topicId, it) }
@@ -1158,6 +1274,7 @@ class ChatActivity : AppCompatActivity() {
         if (state == LiveConnection.Status.CONNECTED) {
             if (wasConnected) {
                 loadMessages(quiet = true)
+                loadStatus()
                 loadPinned()
                 refreshUnread()
             }
@@ -1172,9 +1289,21 @@ class ChatActivity : AppCompatActivity() {
             onLiveDelete(event)  // may come without a chat_id
             return
         }
+        if (type == "status") {
+            if (isPrivateChat() && event.optLong("user_id") == chatId) {
+                personStatus = UserStatus.fromJson(event.optJSONObject("status"))
+                updateHeader()
+            }
+            return
+        }
         if (event.optLong("chat_id") != chatId) return
+        if (typing.onEvent(event)) return
         when (type) {
-            "message" -> if (isInThisTopic(event)) onLiveMessage(event)
+            "message" -> {
+                // Their message came: they're no longer typing it
+                if (!event.optBoolean("out")) typing.stopped(chatId, event.optLong("sender_id").takeIf { it != 0L } ?: chatId)
+                if (isInThisTopic(event)) onLiveMessage(event)
+            }
             "edited" -> onLiveEdit(event)
             "reactions" -> onLiveReactions(event)
             "read" -> refreshUnread()  // read on another device, maybe only partly
@@ -1967,9 +2096,15 @@ class ChatActivity : AppCompatActivity() {
         private const val DAY_ROW = -2  // a day separator
         private const val WRITE_ROW = -3  // "✎ Write a message…"
         private const val MAX_SEARCH_PAGES = 10  // "Go to original" looks at most this far back
+        private const val TYPING_SHOWN_MS = 5000L  // after the last key press, I still count as typing
+        private const val REPEAT_ACTION_MS = 4500L  // Telegram forgets an action after about 6 s
+        private const val SEARCH_STEP = 100  // a found message: up to 1000 messages back
+        private const val EXTRA_GO_TO = "go_to"
 
         // topic = null for an ordinary chat; otherwise one topic of a forum group
-        fun start(context: Context, chat: Chat, topic: Topic? = null) = context.startActivity(intent(context, chat, topic))
+        // goTo: a message to highlight (found by search)
+        fun start(context: Context, chat: Chat, topic: Topic? = null, goTo: Long? = null) =
+            context.startActivity(intent(context, chat, topic).apply { goTo?.let { putExtra(EXTRA_GO_TO, it) } })
 
         // Also for notifications (they open a chat from outside the app)
         fun intent(context: Context, chat: Chat, topic: Topic? = null): Intent {

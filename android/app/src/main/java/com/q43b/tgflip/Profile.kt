@@ -11,6 +11,7 @@ data class Profile(
     val phone: String?,
     val photo: String?,
     val bot: Boolean,
+    val status: UserStatus? = null,  // since 2.0
 ) {
     companion object {
         fun fromJson(json: JSONObject) = Profile(
@@ -20,6 +21,7 @@ data class Profile(
             phone = if (json.isNull("phone")) null else json.getString("phone"),
             photo = if (json.isNull("photo")) null else json.getString("photo"),
             bot = json.optBoolean("bot"),
+            status = UserStatus.fromJson(json.optJSONObject("status")),
         )
     }
 }

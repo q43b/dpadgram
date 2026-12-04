@@ -30,6 +30,7 @@ class VoiceRecorder(
     private var seconds = 0  // set when the recording stops
 
     val isSupported get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    val isRecording get() = recorder != null  // the chat tells the other side (2.0)
 
     fun start() {
         if (recorder != null || dialog != null || !isSupported) return

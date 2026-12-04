@@ -180,19 +180,7 @@ class LocalCacheActivity : AppCompatActivity() {
             m.out -> getString(R.string.local_cache_me)
             else -> m.sender.orEmpty()
         }
-        val body = when {
-            m.call != null -> MessageFormat.call(this, m.call, m.out)
-            m.sticker != null -> MessageFormat.sticker(this, m.sticker.emoji)
-            m.voice != null -> MessageFormat.voice(this, m.voice)
-            m.round != null -> MessageFormat.round(this, m.round)
-            m.video != null -> MessageFormat.video(this, m.video, m.text)
-            m.image != null -> MessageFormat.photo(this, m.text)
-            m.file != null -> MessageFormat.file(this, m.file, m.text)
-            m.gif != null -> MessageFormat.gif(this)
-            m.poll != null -> MessageFormat.poll(this, m.poll, m.poll.question)
-            m.service == "pin" -> MessageFormat.pinned(this)
-            else -> m.text
-        }
+        val body = MessageFormat.body(this, m)
         return "${MessageFormat.time(m.date)} ${if (who.isEmpty()) "" else "$who: "}$body"
     }
 

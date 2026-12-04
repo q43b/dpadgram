@@ -47,6 +47,8 @@ class MainActivity : AppCompatActivity() {
     private var folderChats: List<Chat> = emptyList()
     private var chatLimit = PAGE_SIZE  // grows by a page with each "Show more chats"
     private var settingsDialog: AlertDialog? = null
+    // Who is typing where (2.0): their chat's preview line says so meanwhile
+    private val typing = TypingTracker { fillRows() }
 
     // The open folder (the app's own, see Folders.kt); null = all chats
     private lateinit var folders: Folders
@@ -115,6 +117,7 @@ class MainActivity : AppCompatActivity() {
 
         softKeys = SoftKeyBar(this)
         softKeys.onRightTap { selectedChat()?.let(::openGeneral) }
+        softKeys.onLeftTap { SearchActivity.start(this) }
 
         setUpTabBar(Tab.CHATS) { SettingsActivity.start(this) }
     }
@@ -123,6 +126,11 @@ class MainActivity : AppCompatActivity() {
     // D-pad Right opens Settings, like swiping open the official app's side menu
     // (the list only uses Up and Down, so Right is free here).
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Left soft key: search chats and messages
+        if (event.isLeftSoftKey()) {
+            if (event.action == KeyEvent.ACTION_UP) SearchActivity.start(this)
+            return true
+        }
         if (event.isRightSoftKey()) {
             if (event.action == KeyEvent.ACTION_UP) selectedChat()?.let(::openGeneral)
             return true
@@ -140,6 +148,7 @@ class MainActivity : AppCompatActivity() {
     private fun selectedChat(): Chat? = chatAt(chatList.selectedItemPosition)
 
     private fun updateSoftKey() {
+        softKeys.setLeft(getString(R.string.soft_key_search))
         softKeys.setRight(if (selectedChat()?.forum == true) getString(R.string.soft_key_general) else null)
     }
 
@@ -168,6 +177,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         visible = false
+        typing.clear()
         live?.stop()
         super.onStop()
     }
@@ -311,12 +321,7 @@ class MainActivity : AppCompatActivity() {
             emptySet()
         }
         chats = loaded.filter { it.id !in hiddenIds }
-        chatAdapter.clear()
-        chatAdapter.add(foldersRow())
-        chatAdapter.addAll(chats.map(::chatRow))
-        // A full page means there may be more. The selection stays on this row's position,
-        // so after loading more it lands on the first newly loaded chat. Folders are complete.
-        if (folderId == null && loaded.size >= chatLimit) chatAdapter.add(getString(R.string.show_more_chats))
+        fillRows()
         when {
             chats.isNotEmpty() -> status.visibility = View.GONE
             folderId != null -> showStatus(getString(R.string.folder_empty))
@@ -324,6 +329,18 @@ class MainActivity : AppCompatActivity() {
         }
         chatList.requestFocus()
         updateSoftKey()
+    }
+
+    // The rows for the chats shown (also redrawn when someone starts or stops typing)
+    private fun fillRows() {
+        chatAdapter.setNotifyOnChange(false)
+        chatAdapter.clear()
+        chatAdapter.add(foldersRow())
+        chatAdapter.addAll(chats.map(::chatRow))
+        // A full page means there may be more. The selection stays on this row's position,
+        // so after loading more it lands on the first newly loaded chat. Folders are complete.
+        if (folderId == null && loadedChats.size >= chatLimit) chatAdapter.add(getString(R.string.show_more_chats))
+        chatAdapter.notifyDataSetChanged()
     }
 
     // After a folder setting changed: the same chats, shown with the new settings
@@ -540,6 +557,13 @@ class MainActivity : AppCompatActivity() {
     private fun chatRow(chat: Chat): CharSequence {
         val name = if (chat.forum) "${chat.name} ›" else chat.name
         val title = if (chat.unread > 0) "$name (${chat.unread})" else name
+        // Someone typing there: that instead of the last message, in the accent color
+        Presence.typingText(this, typing.typers(chat.id, wholeChat = true), group = chat.id < 0)?.let { doing ->
+            val line = SpannableString(doing)
+            line.setSpan(RelativeSizeSpan(0.8f), 0, line.length, 0)
+            line.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).accent), 0, line.length, 0)
+            return TextUtils.concat(title, "\n", line)
+        }
         val last = chat.last ?: return title
         val preview = SpannableString(previewLine(last))
         preview.setSpan(RelativeSizeSpan(0.8f), 0, preview.length, 0)
@@ -564,6 +588,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun onServerEvent(event: JSONObject) {
         if (IncomingCallAlert.handle(this, event)) return
+        if (typing.onEvent(event)) return
+        if (event.optString("type") == "message" && !event.optBoolean("out")) {
+            typing.stopped(event.optLong("chat_id"), event.optLong("sender_id").takeIf { it != 0L } ?: event.optLong("chat_id"))
+        }
         // A new message or a read elsewhere changes unread counts and order;
         // edits and deletes can change the newest message shown in the preview
         when (event.optString("type")) {

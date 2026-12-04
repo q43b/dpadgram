@@ -27,7 +27,7 @@
     <string name="grid_sticker">Sticker</string>
     <string name="grid_phrase">Phrase</string>
     <string name="grid_pinned">Pinned</string>
-    <string name="grid_pack">Its pack</string>
+    <string name="grid_search">Search</string>
     <string name="grid_info">Info</string>
     <string name="grid_zoom">Zoom</string>
     <string name="grid_move">Move</string>
@@ -177,6 +177,37 @@
     <string name="folder_delete_message">Only the folder goes; its chats stay as they are.</string>
     <string name="folder_empty">No chats in this folder yet: Folder settings > Edit a folder > Add chats</string>
     <string name="soft_key_general">Open General</string>
+    <string name="soft_key_search">Search</string>
+    <!-- Online status and typing (2.0, Presence.kt) -->
+    <string name="status_online">online</string>
+    <string name="status_last_seen">last seen %1$s</string>
+    <string name="status_recently">last seen recently</string>
+    <string name="status_week">last seen within a week</string>
+    <string name="status_month">last seen within a month</string>
+    <string name="status_long">last seen a long time ago</string>
+    <string name="typing_typing">typing…</string>
+    <string name="typing_voice">recording voice…</string>
+    <string name="typing_round">recording a video message…</string>
+    <string name="typing_video">sending a video…</string>
+    <string name="typing_photo">sending a photo…</string>
+    <string name="typing_file">sending a file…</string>
+    <string name="typing_sticker">choosing a sticker…</string>
+    <string name="typing_someone">%1$s is %2$s</string>
+    <string name="typing_two">%1$s and %2$s are typing…</string>
+    <string name="typing_many">%1$d people are typing…</string>
+    <!-- Search (2.0, SearchActivity) -->
+    <string name="search_title">Search chats and messages</string>
+    <string name="search_in">Search in %1$s</string>
+    <string name="search_hint">Type to search…</string>
+    <string name="search_type_more">Type at least 2 letters</string>
+    <string name="searching">Searching…</string>
+    <string name="search_nothing">Nothing found</string>
+    <string name="search_failed">Couldn\'t search: can\'t reach Telegram right now</string>
+    <string name="search_chats">Chats</string>
+    <string name="search_messages">Messages</string>
+    <string name="search_not_joined">public · not joined</string>
+    <string name="search_going">Going to the message…</string>
+    <string name="search_too_far">That message is too far back to show here</string>
     <string name="general_topic">General</string>
     <string name="loading_topics">Loading topics…</string>
     <string name="no_topics">No topics</string>
@@ -465,6 +496,9 @@
     <string name="add_phrase">+ Add phrase</string>
     <string name="setting_quick_phrases">Quick phrases: %1$d</string>
     <string name="setting_notifications">Notifications: %1$s</string>
+    <string name="setting_quiet_reading">Quiet reading: %1$s</string>
+    <string name="quiet_reading_on">Quiet reading on: chats are marked read only with F1 (Mark as read), nobody sees you typing or online, and you don\'t see others typing</string>
+    <string name="quiet_reading_off">Quiet reading off: opening a chat marks it read, and others see you typing and online, as in Telegram</string>
     <string name="notifications_ask">To get notifications, TG Flip stays connected to Telegram all the time, even with no screen open. This uses more battery and mobile data. A small notification shows while it is connected.</string>
     <string name="notifications_turn_on">Turn on</string>
     <string name="notifications_direct_only">Notifications work with Direct accounts only for now</string>

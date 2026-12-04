@@ -481,18 +481,59 @@ class Backend(Writes, Script):
             return header.reply_to_top_id or header.reply_to_msg_id
         return GENERAL if chat.kind == "forum" and not isinstance(message, types.MessageService) else None
 
+    @staticmethod
+    def _matches(message, q):
+        """Text search as Telegram does it, roughly: the words of q in the message's text, any case."""
+        text = (getattr(message, "message", "") or "").lower()
+        return bool(q) and isinstance(message, types.Message) and all(w in text for w in q.lower().split())
+
     def messages_Search(self, request):
-        """Only what the server asks: a chat's (or a topic's) pinned messages, newest first."""
-        if not isinstance(request.filter, types.InputMessagesFilterPinned):
+        """What the server asks: a chat's (or a topic's) pinned messages, or its messages containing q
+        (since 1.3.0, for search), newest first."""
+        pinned = isinstance(request.filter, types.InputMessagesFilterPinned)
+        if not pinned and not (isinstance(request.filter, types.InputMessagesFilterEmpty) and request.q):
             raise errors.RPCError(request, "METHOD_NOT_IMPLEMENTED", 501)
         peer_id = self.peer_id_of(request.peer)
         chat = self.by_peer[peer_id]
         top = request.top_msg_id
 
-        def pinned(x):
-            return getattr(x, "pinned", False) and (top is None or self._topic_of(chat, x) == top)
-        found, total = self._page(peer_id, request, only=pinned)
+        def wanted(x):
+            if top is not None and self._topic_of(chat, x) != top:
+                return False
+            return getattr(x, "pinned", False) if pinned else self._matches(x, request.q)
+        found, total = self._page(peer_id, request, only=wanted)
         return self._messages_result(peer_id, found, total, partial=len(found) < total)
+
+    def messages_SearchGlobal(self, request):
+        """Messages containing q in every chat, newest first (since 1.3.0, for search). Pages by date:
+        Telethon passes the last one's date as offset_rate."""
+        hits = [(peer_id, x) for peer_id, ms in self.messages.items() for x in ms if self._matches(x, request.q)]
+        hits.sort(key=lambda h: (h[1].date, h[1].id), reverse=True)
+        if request.offset_rate:
+            hits = [h for h in hits if h[1].date.timestamp() < request.offset_rate]
+        page = hits[:request.limit]
+        found = [copy.copy(x) for _, x in page]
+        users, chats = self._entities_of({p for p, _ in page}, found)
+        if len(page) < len(hits):
+            return m_types.MessagesSlice(count=len(hits), messages=found, topics=[], chats=chats, users=users,
+                                         next_rate=int(page[-1][1].date.timestamp()))
+        return m_types.Messages(messages=found, topics=[], chats=chats, users=users)
+
+    def contacts_Search(self, request):
+        """Chats and people whose name contains q (since 1.3.0, for search): my chats first, then people
+        I have no chat with. Nothing public: the made-up Telegram has no one else."""
+        q = request.q.lower()
+
+        def hit(entity):
+            return entity.id != self.me.id and q in utils.get_display_name(entity).lower()
+        mine = [p for p in self._dialog_order() if hit(self.entities[p])]
+        people = [u.id for u in self.users.values() if hit(u) and utils.get_peer_id(u) not in mine]
+        peers = [*mine, *[utils.get_peer_id(types.PeerUser(i)) for i in people]][:request.limit]
+        users, chats = self._entities_of([p for p in peers if p in self.entities], [])
+        known = {u.id for u in users}
+        users += [self.users[i] for i in people if i not in known]
+        return types.contacts.Found(my_results=[utils.get_peer(p) for p in peers], results=[], chats=chats,
+                                    users=users)
 
     def messages_GetMessages(self, request):
         wanted = {i.id for i in request.id if isinstance(i, types.InputMessageID)}

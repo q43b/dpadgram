@@ -28,7 +28,8 @@ TOKEN = "mockgram-check-token"
 # Every check line that must answer 200 (or True): what the real account's run prints
 EXPECTED = ["chats", "chats by ids", "messages", "profile", "photo", "reactions allowed", "delete options", "group",
             "group messages", "topics", "topic messages", "image", "round", "sticker", "sticker pack of", "video",
-            "voice", "sticker packs", "sticker set recent", "sticker set faved", "sticker set local", "sticker set first"]
+            "voice", "sticker packs", "sticker set recent", "sticker set faved", "sticker set local", "sticker set first",
+            "search chats", "search messages", "search in a chat"]
 
 
 def main():
@@ -77,6 +78,8 @@ def main():
         # Windows' event loop sometimes logs these when the checking client closes a socket abruptly
         errors = [e for e in errors if "WinError 10054" not in e and "_call_connection_lost" not in e]
         print(f"scene {scene}: {len(lines)} checks printed")
+        for name in ("search chats", "search messages", "search in a chat"):
+            print(f"  {name}: {lines.get(name, 'missing')}")
         print("not answered with 200:", missing or "none")
         print("requests the made-up Telegram doesn't know:", unknown or "none")
         print("errors in the server's log:", errors or "none")

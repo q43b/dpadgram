@@ -475,3 +475,31 @@ def reply_target(topic_id, reply_to_id):
     if topic_id not in (None, GENERAL_TOPIC):
         return topic_id
     return None
+
+
+# Online status (2.0): {online, last_seen, seen}. last_seen is set when Telegram tells the time; seen is its
+# rough word otherwise ("recently", "week", "month", "long"), as people's privacy settings allow. None for
+# no status at all (bots, some service accounts).
+STATUS_SEEN = {types.UserStatusRecently: "recently", types.UserStatusLastWeek: "week",
+               types.UserStatusLastMonth: "month", types.UserStatusEmpty: "long"}
+
+
+def status_json(status):
+    if isinstance(status, types.UserStatusOnline):
+        return {"online": True, "last_seen": None, "seen": None}
+    if isinstance(status, types.UserStatusOffline):
+        return {"online": False, "last_seen": status.was_online.isoformat(), "seen": None}
+    seen = STATUS_SEEN.get(type(status))
+    return {"online": False, "last_seen": None, "seen": seen} if seen else None
+
+
+# What someone is doing in a chat (2.0), by Telegram's action; actions not listed are left out
+TYPING_ACTIONS = {
+    types.SendMessageTypingAction: "typing",
+    types.SendMessageRecordAudioAction: "voice", types.SendMessageUploadAudioAction: "voice",
+    types.SendMessageRecordRoundAction: "round", types.SendMessageUploadRoundAction: "round",
+    types.SendMessageRecordVideoAction: "video", types.SendMessageUploadVideoAction: "video",
+    types.SendMessageUploadPhotoAction: "photo", types.SendMessageUploadDocumentAction: "file",
+    types.SendMessageChooseStickerAction: "sticker",
+    types.SendMessageCancelAction: "cancel",
+}

@@ -11,7 +11,7 @@ once (two apps on the same account) and checks both stay open independently.
 
 Needs the server running, and the `websockets` package (in the server's venv).
 """
-import asyncio, json, os, time, urllib.request, urllib.error
+import asyncio, json, os, time, urllib.parse, urllib.request, urllib.error
 import websockets
 from dotenv import load_dotenv
 
@@ -80,6 +80,14 @@ if forum:
     topics = check("topics", f"/topics/{forum['id']}")
     if topics:
         check("topic messages", f"/messages/{forum['id']}?limit=10&topic_id={topics[0]['id']}")
+
+# Search (2.0): a chat by part of its name, and a word from a message, everywhere and in its chat
+name_part = urllib.parse.quote(private["name"][:4])
+check("search chats", f"/search_chats?q={name_part}&limit=10")
+word = next((w for m in reversed(msgs or []) for w in m["text"].split() if len(w) >= 4 and w.isalpha()), None)
+if word:
+    check("search messages", f"/search_messages?q={urllib.parse.quote(word)}&limit=10")
+    check("search in a chat", f"/search_messages?q={urllib.parse.quote(word)}&limit=10&chat_id={private['id']}")
 
 found = {}
 for c in chats:

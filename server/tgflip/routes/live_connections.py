@@ -3,7 +3,7 @@
 import asyncio
 from fastapi import WebSocket, WebSocketDisconnect
 
-from tgflip import clients
+from tgflip import clients, presence
 from tgflip.account import _current_account, account, account_with_token, use_account
 from tgflip.api import live_router
 import module_loader
@@ -29,6 +29,7 @@ async def ws_endpoint(ws: WebSocket):
         log_app(ws)
         remember_app(ws)
         account().ws_clients.add(ws)
+        presence.app_connected(account(), ws)
         while True:
             await ws.receive_text()  # keeps the connection open
     except (WebSocketDisconnect, asyncio.TimeoutError):
@@ -37,6 +38,7 @@ async def ws_endpoint(ws: WebSocket):
         acc = _current_account.get(None)
         if acc is not None:
             acc.ws_clients.discard(ws)
+            await presence.app_left(acc, ws)
 
 
 def remember_app(ws):

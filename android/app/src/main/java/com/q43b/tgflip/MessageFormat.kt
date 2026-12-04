@@ -66,6 +66,22 @@ object MessageFormat {
         }
     }
 
+    // A message as one line of text: its text, or what the app shows instead for media and calls
+    // (Under the hood > Local cache, search results)
+    fun body(context: Context, m: Message): String = when {
+        m.call != null -> call(context, m.call, m.out)
+        m.sticker != null -> sticker(context, m.sticker.emoji)
+        m.voice != null -> voice(context, m.voice)
+        m.round != null -> round(context, m.round)
+        m.video != null -> video(context, m.video, m.text)
+        m.image != null -> photo(context, m.text)
+        m.file != null -> file(context, m.file, m.text)
+        m.gif != null -> gif(context)
+        m.poll != null -> poll(context, m.poll, m.poll.question)
+        m.service == "pin" -> pinned(context)
+        else -> m.text
+    }
+
     // The start of a text on one line, ending in "…" if it was cut
     fun snippet(text: String, length: Int): String {
         val line = text.replace('\n', ' ')

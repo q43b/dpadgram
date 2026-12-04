@@ -26,6 +26,9 @@ interface DirectMode {
     // Keep the current account connected with no screen open (the Notifications setting), or stop that
     fun keepConnected(context: Context, on: Boolean)
 
+    // Online or not (2.0, QuietReading.kt): tells Telegram, for the current account if it's a Direct one
+    fun setOnline(context: Context, online: Boolean)
+
     // Voice call this person (docs/calls-plan.md): the call screen opens, or a short note says why not
     fun call(activity: Activity, userId: Long)
 

@@ -7,7 +7,7 @@ from telethon import errors, events, types, utils
 import module_loader
 
 from tgflip.account import account, client, on
-from tgflip.messages import call_of, message_json, poll_of, service_of, custom_emoji_of, file_of, forget_forum_unread, image_of, is_edited, learn_live_custom_emoji, reactions_list, reactions_of, reply_of, round_of, sender_id_of, sender_name, sticker_of, topic_of, video_of, voice_of
+from tgflip.messages import TYPING_ACTIONS, status_json, call_of, message_json, poll_of, service_of, custom_emoji_of, file_of, forget_forum_unread, image_of, is_edited, learn_live_custom_emoji, reactions_list, reactions_of, reply_of, round_of, sender_id_of, sender_name, sticker_of, topic_of, video_of, voice_of
 
 
 async def broadcast(data):
@@ -162,3 +162,45 @@ async def on_read_outbox(event):
 async def on_read(event):
     forget_forum_unread(event.chat_id)
     await broadcast({"type": "read", "chat_id": event.chat_id})
+
+
+# Who is typing (2.0). Telegram repeats an action every few seconds while it lasts and sends "cancel" when
+# it stops early; the app clears it itself 6 s after the last one. Private chats: chat_id is the person.
+# topic_id: a forum topic's (none for General and ordinary chats).
+typing_names = {}  # user id -> name, so typing in a big group doesn't ask Telegram for each person
+
+
+@on(events.Raw((types.UpdateUserTyping, types.UpdateChatUserTyping, types.UpdateChannelUserTyping)))
+async def on_typing(update):
+    action = TYPING_ACTIONS.get(type(update.action))
+    if action is None:
+        return
+    if isinstance(update, types.UpdateUserTyping):
+        user_id, chat_id, topic_id = update.user_id, update.user_id, None
+    else:
+        if not isinstance(update.from_id, types.PeerUser):
+            return  # a channel "typing" as itself in a group: nobody to name
+        user_id = update.from_id.user_id
+        if isinstance(update, types.UpdateChatUserTyping):
+            chat_id, topic_id = utils.get_peer_id(types.PeerChat(update.chat_id)), None
+        else:
+            chat_id, topic_id = utils.get_peer_id(types.PeerChannel(update.channel_id)), update.top_msg_id
+    if user_id not in typing_names:
+        typing_names[user_id] = await short_name(user_id)
+    await broadcast({"type": "typing", "chat_id": chat_id, "topic_id": topic_id, "user_id": user_id,
+                     "name": typing_names[user_id], "action": action})
+
+
+async def short_name(user_id):
+    """A person's first name (as group messages show them), from Telethon's cache when it can."""
+    try:
+        user = await client.get_entity(user_id)
+    except (ValueError, errors.RPCError):
+        return None
+    return getattr(user, "first_name", None) or utils.get_display_name(user) or None
+
+
+# Someone's online status changed (2.0): for the open chat's header and profiles
+@on(events.Raw(types.UpdateUserStatus))
+async def on_status(update):
+    await broadcast({"type": "status", "user_id": update.user_id, "status": status_json(update.status)})

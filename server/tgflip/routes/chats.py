@@ -12,8 +12,8 @@ from telethon.tl import custom
 
 from tgflip.account import client
 from tgflip.api import api
-from tgflip.bodies import DeleteBody, EditBody, ForwardBody, PinBody, SendBody, VoteBody
-from tgflip.messages import call_of, custom_emoji_ids, file_of, message_json, poll_of, read_mark, read_outbox_max_id, custom_emoji_of, forget_forum_unread, forum_unread, get_forum_topics, image_of, is_edited, last_message_preview, learn_custom_emoji, photo_id_of, reactions_of, reply_of, reply_target, round_of, sender_id_of, sender_name, sticker_of, topic_messages, video_of, voice_of
+from tgflip.bodies import DeleteBody, EditBody, ForwardBody, PinBody, SendBody, TypingBody, VoteBody
+from tgflip.messages import GENERAL_TOPIC, status_json, call_of, custom_emoji_ids, file_of, message_json, poll_of, read_mark, read_outbox_max_id, custom_emoji_of, forget_forum_unread, forum_unread, get_forum_topics, image_of, is_edited, last_message_preview, learn_custom_emoji, photo_id_of, reactions_of, reply_of, reply_target, round_of, sender_id_of, sender_name, sticker_of, topic_messages, video_of, voice_of
 from tgflip.telegram import bad_request, can_delete_others, get_telegram_config, is_cluster_error, recovering
 
 
@@ -95,6 +95,7 @@ async def get_profile(user_id: int):
         "phone": f"+{user.phone}" if user.phone else None,
         "photo": photo_id_of(user),
         "bot": bool(user.bot),
+        "status": status_json(user.status),  # since 2.0
     }
 
 
@@ -274,6 +275,28 @@ async def send(body: SendBody):
     msg = await client.send_message(body.chat_id, body.text,
                                     reply_to=reply_target(body.topic_id, body.reply_to_id))
     return {"id": msg.id}
+
+
+# Tell the chat I'm typing or recording a voice message (2.0); the app repeats it every few seconds while
+# that lasts (Telegram shows it for about 6 s) and sends "cancel" when it stops early
+SEND_ACTIONS = {"typing": types.SendMessageTypingAction, "voice": types.SendMessageRecordAudioAction,
+                "cancel": types.SendMessageCancelAction}
+
+
+@api.post("/typing")
+@recovering
+async def send_typing(body: TypingBody):
+    action = SEND_ACTIONS.get(body.action)
+    if action is None:
+        raise HTTPException(status_code=400, detail="Unknown action")
+    top = body.topic_id if body.topic_id not in (None, GENERAL_TOPIC) else None
+    try:
+        await client(functions.messages.SetTypingRequest(peer=body.chat_id, action=action(), top_msg_id=top))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    except errors.RPCError as e:
+        bad_request(e)
+    return {"ok": True}
 
 
 @api.post("/read/{chat_id}")

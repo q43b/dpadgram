@@ -53,3 +53,9 @@ class ReactBody(BaseModel):
     chat_id: int
     message_id: int
     emoji: Optional[str] = None  # None or "" = take my reaction back
+
+
+class TypingBody(BaseModel):
+    chat_id: int
+    topic_id: Optional[int] = None
+    action: str = "typing"  # typing, voice, cancel

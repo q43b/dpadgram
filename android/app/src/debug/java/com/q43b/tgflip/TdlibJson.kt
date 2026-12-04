@@ -79,6 +79,35 @@ object TdlibJson {
         .putOrNull("phone", u.phoneNumber.takeIf { it.isNotEmpty() }?.let { "+$it" })
         .putOrNull("photo", userPhotoId(u))
         .put("bot", u.type is TdApi.UserTypeBot)
+        .putOrNull("status", statusJson(u.status))
+
+    // ---- online status and typing (2.0; messages.py status_json, TYPING_ACTIONS) ----
+
+    fun statusJson(status: TdApi.UserStatus?): JSONObject? {
+        val seen = when (status) {
+            is TdApi.UserStatusOnline -> return JSONObject().put("online", true).put("last_seen", JSONObject.NULL).put("seen", JSONObject.NULL)
+            is TdApi.UserStatusOffline -> return JSONObject().put("online", false).put("last_seen", date(status.wasOnline)).put("seen", JSONObject.NULL)
+            is TdApi.UserStatusRecently -> "recently"
+            is TdApi.UserStatusLastWeek -> "week"
+            is TdApi.UserStatusLastMonth -> "month"
+            is TdApi.UserStatusEmpty -> "long"
+            else -> return null
+        }
+        return JSONObject().put("online", false).put("last_seen", JSONObject.NULL).put("seen", seen)
+    }
+
+    // What someone is doing in a chat, in the server's words; null = not shown
+    fun typingAction(action: TdApi.ChatAction): String? = when (action) {
+        is TdApi.ChatActionTyping -> "typing"
+        is TdApi.ChatActionRecordingVoiceNote, is TdApi.ChatActionUploadingVoiceNote -> "voice"
+        is TdApi.ChatActionRecordingVideoNote, is TdApi.ChatActionUploadingVideoNote -> "round"
+        is TdApi.ChatActionRecordingVideo, is TdApi.ChatActionUploadingVideo -> "video"
+        is TdApi.ChatActionUploadingPhoto -> "photo"
+        is TdApi.ChatActionUploadingDocument -> "file"
+        is TdApi.ChatActionChoosingSticker -> "sticker"
+        is TdApi.ChatActionCancel -> "cancel"
+        else -> null
+    }
 
     fun memberJson(m: TdApi.ChatMember): JSONObject? {
         val userId = (m.memberId as? TdApi.MessageSenderUser)?.userId ?: return null

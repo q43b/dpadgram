@@ -89,6 +89,24 @@ object TdlibLive {
             }
 
             // ---- live events (live.py) ----
+            // Someone typing or recording (others only; Telegram doesn't send mine). Topic: a forum
+            // topic's id, none for General and ordinary chats.
+            is TdApi.UpdateChatAction -> {
+                val userId = (update.senderId as? TdApi.MessageSenderUser)?.userId
+                val action = TdlibJson.typingAction(update.action)
+                if (userId != null && userId != TdlibJson.myId && action != null) {
+                    val topic = (update.topicId as? TdApi.MessageTopicForum)?.forumTopicId?.toLong()?.takeIf { it != Topic.GENERAL_ID }
+                    val name = TdlibJson.users[userId]?.firstName?.takeIf { it.isNotEmpty() }
+                    broadcast(JSONObject().put("type", "typing").put("chat_id", update.chatId)
+                        .put("topic_id", topic ?: JSONObject.NULL).put("user_id", userId)
+                        .put("name", name ?: JSONObject.NULL).put("action", action))
+                }
+            }
+            is TdApi.UpdateUserStatus -> {
+                TdlibJson.users[update.userId]?.status = update.status
+                broadcast(JSONObject().put("type", "status").put("user_id", update.userId)
+                    .put("status", TdlibJson.statusJson(update.status) ?: JSONObject.NULL))
+            }
             is TdApi.UpdateChatReadInbox -> {
                 chats[update.chatId]?.let {
                     it.unreadCount = update.unreadCount

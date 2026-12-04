@@ -65,6 +65,18 @@ interface Backend {
 
     // Pin or unpin a message; both = in a private chat, for the other person too
     fun pin(chatId: Long, messageId: Long, unpin: Boolean, both: Boolean = true)
+
+    // A chat's screen is shown or left (2.0). TDLib (Direct mode) sends some live updates, like typing,
+    // only for chats it's told are open, as Telegram's own apps do; the server needs nothing.
+    fun chatShown(chatId: Long, shown: Boolean) {}
+
+    // Tell the chat I'm "typing", recording a "voice" message, or stopped ("cancel") (2.0)
+    fun sendTyping(chatId: Long, topicId: Long?, action: String)
+
+    // Search (2.0): chats whose name matches (mine first, then public ones and people), and messages
+    // containing the words, in all chats or in one chat (or topic), newest first
+    fun searchChats(query: String, limit: Int = 20): List<Chat>
+    fun searchMessages(query: String, chatId: Long? = null, topicId: Long? = null, limit: Int = 30): List<SearchHit>
 }
 
 interface LiveListener {

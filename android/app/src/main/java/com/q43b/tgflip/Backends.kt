@@ -15,5 +15,6 @@ object Backends {
     fun server(context: Context): ApiClient {
         val settings = ServerSettings(context)
         return ApiClient(settings.getAddress(), settings.getToken().orEmpty())
+            .also { it.wantsOnline = !QuietReading.isOn(context) }
     }
 }

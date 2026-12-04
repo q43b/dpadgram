@@ -36,6 +36,11 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".SearchActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+        <activity
             android:name=".TopicsActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:exported="false" />

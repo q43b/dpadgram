@@ -193,6 +193,7 @@ object Tdlib {
             }
             is TdApi.AuthorizationStateReady -> {
                 s.loggedIn = true
+                main.post { appContext?.let { Online.update(it, force = true) } }  // online if a screen is shown (QuietReading.kt)
                 c.send(TdApi.GetMe()) { r ->
                     if (r is TdApi.User) main.post {
                         s.me = listOf(r.firstName, r.lastName).filter { it.isNotEmpty() }.joinToString(" ") +

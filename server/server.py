@@ -22,6 +22,7 @@ from tgflip.routes.media import *  # noqa: F401,F403
 from tgflip.routes.stickers import *  # noqa: F401,F403
 from tgflip.routes.reactions import *  # noqa: F401,F403
 from tgflip.routes.server import *  # noqa: F401,F403
+from tgflip.routes.search import *  # noqa: F401,F403
 from tgflip.routes.live_connections import *  # noqa: F401,F403
 from tgflip.app import *  # noqa: F401,F403
 

@@ -224,6 +224,59 @@ class TdlibBackend : Backend {
         else call(TdApi.PinChatMessage(chatId, TdlibJson.tdId(messageId), true, !both))
     }
 
+    override fun chatShown(chatId: Long, shown: Boolean) {
+        Tdlib.send(if (shown) TdApi.OpenChat(chatId) else TdApi.CloseChat(chatId))
+    }
+
+    // I'm typing or recording a voice message, or stopped (routes/chats.py /typing)
+    override fun sendTyping(chatId: Long, topicId: Long?, action: String) {
+        val chatAction = when (action) {
+            "voice" -> TdApi.ChatActionRecordingVoiceNote()
+            "cancel" -> TdApi.ChatActionCancel()
+            else -> TdApi.ChatActionTyping()
+        }
+        call(TdApi.SendChatAction(chatId, topicOf(topicId), "", chatAction))
+    }
+
+        // ---- search (routes/search.py) ----
+
+    // My chats first (those TDLib already knows, then Telegram's own search of them), then public groups,
+    // channels and people; public = a group or channel I'm not in (not in any of my chat lists)
+    override fun searchChats(query: String, limit: Int): List<Chat> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val ids = LinkedHashSet<Long>()
+        ids += (call(TdApi.SearchChats(q, null, limit)) as TdApi.Chats).chatIds.toList()
+        runCatching { ids += (call(TdApi.SearchChatsOnServer(q, null, limit)) as TdApi.Chats).chatIds.toList() }
+        // Telegram refuses very short public searches: then only my own chats
+        runCatching { ids += (call(TdApi.SearchPublicChats(q, null)) as TdApi.Chats).chatIds.toList() }
+        return ids.take(limit).mapNotNull { id ->
+            val c = runCatching { chat(id) }.getOrNull() ?: return@mapNotNull null
+            val json = chatJson(c)
+            if (c.positions.isEmpty() && !TdlibJson.isPrivate(c)) json.put("public", true)
+            Chat.fromJson(json)
+        }
+    }
+
+    // Newest first; in one chat or topic (General: the messages of no other topic), else in all chats
+    override fun searchMessages(query: String, chatId: Long?, topicId: Long?, limit: Int): List<SearchHit> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val found = if (chatId != null) {
+            chat(chatId)
+            val messages = (call(TdApi.SearchChatMessages(chatId, topicOf(topicId), q, null, 0, 0, limit, null))
+                as TdApi.FoundChatMessages).messages
+            if (topicId == Topic.GENERAL_ID) messages.filter { TdlibJson.topicOf(it) == null } else messages.toList()
+        } else {
+            (call(TdApi.SearchMessages(TdApi.ChatListMain(), q, "", limit, null, null, 0, 0)) as TdApi.FoundMessages)
+                .messages.toList()
+        }
+        return found.mapNotNull { m ->
+            val c = runCatching { chat(m.chatId) }.getOrNull() ?: return@mapNotNull null
+            SearchHit(Chat.fromJson(TdlibJson.chatJson(c)), Message.fromJson(TdlibJson.messageJson(m)))
+        }
+    }
+
     // The answers' positions; empty takes my vote back. The poll as it is now.
     override fun vote(chatId: Long, messageId: Long, options: List<Int>): PollInfo {
         call(TdApi.SetPollAnswer(chatId, TdlibJson.tdId(messageId), options.toIntArray()))

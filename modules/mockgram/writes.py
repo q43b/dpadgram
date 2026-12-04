@@ -231,6 +231,11 @@ class Writes:
         else:
             self.read_inbox[peer_id] = max(self.read_inbox[peer_id], upto)
 
+    def messages_SetTyping(self, request):
+        """I'm typing (since 1.3.0): nobody here to tell, but the chat must exist."""
+        self.peer_id_of(request.peer)
+        return True
+
     def messages_ReadHistory(self, request):
         self._mark_read(self.peer_id_of(request.peer), request.max_id)
         return m_types.AffectedMessages(pts=1, pts_count=0)

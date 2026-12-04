@@ -10,6 +10,7 @@ class TGFlipApp : Application() {
         super.onCreate()
         ThemeSetting.apply(this)
         Themer.install(this)
+        Online.install(this)
         Thread { MediaCache.trim(this) }.start()
         BackgroundConnection.apply(this)
     }

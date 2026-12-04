@@ -98,6 +98,8 @@ class ProfileActivity : AppCompatActivity() {
         actions.clear()
         fun row(text: String, action: (() -> Unit)? = null) { adapter.add(text); actions += action }
         if (p != null) {
+            // "Online" / "Last seen 14:05" (2.0)
+            Presence.statusText(this, p.status)?.let { row(it.replaceFirstChar(Char::uppercase)) }
             row(getString(R.string.profile_username, p.username?.let { "@$it" } ?: getString(R.string.profile_no_username)))
             row(getString(R.string.profile_phone, p.phone ?: getString(R.string.profile_hidden)))
             // Direct accounts can call people (not bots)

@@ -2,6 +2,7 @@ package com.q43b.tgflip
 
 import android.app.Activity
 import android.content.Context
+import org.drinkless.tdlib.TdApi
 
 // Direct mode as the main app sees it (DirectMode.kt): found by name, so release builds, which don't
 // have this file, simply have no Direct mode
@@ -21,6 +22,10 @@ object DirectModeImpl : DirectMode {
 
     override fun keepConnected(context: Context, on: Boolean) =
         if (on) ConnectionService.start(context) else ConnectionService.stop(context)
+
+    override fun setOnline(context: Context, online: Boolean) {
+        if (Profiles.current(context).direct) Tdlib.send(TdApi.SetOption("online", TdApi.OptionValueBoolean(online)))
+    }
 
     override fun callLine(context: Context): String? {
         val c = Calls.call

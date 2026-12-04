@@ -13,6 +13,7 @@ import okhttp3.WebSocket
 import okhttp3.Response
 import okhttp3.WebSocketListener
 import org.json.JSONArray
+import java.net.URLEncoder
 import org.json.JSONException
 import org.json.JSONObject
 import okio.BufferedSink
@@ -26,6 +27,9 @@ import java.util.concurrent.TimeUnit
 // open from the saved copy, and every request fails with NoServerException.
 class ApiClient(baseUrl: String?, val token: String) : Backend {
     private val baseUrl = baseUrl?.takeIf { it.toHttpUrlOrNull() != null }
+
+    // The live connection asks the server to keep this account online (2.0; off with Quiet reading)
+    var wantsOnline = false
 
     // false = no usable server address; do not start a live connection
     override val hasServer get() = baseUrl != null
@@ -49,6 +53,7 @@ class ApiClient(baseUrl: String?, val token: String) : Backend {
     override fun openEvents(listener: LiveListener): LiveStream {
         val request = Request.Builder().url(endpoint("/ws"))
             .header("x-app-version", BuildConfig.VERSION_NAME)
+            .header("x-online", if (wantsOnline) "1" else "0")  // 2.0: keep me online while connected
             .build()
         val socket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -478,6 +483,25 @@ class ApiClient(baseUrl: String?, val token: String) : Backend {
     override fun pin(chatId: Long, messageId: Long, unpin: Boolean, both: Boolean) {
         val body = JSONObject().put("chat_id", chatId).put("message_id", messageId).put("unpin", unpin).put("both", both)
         call(Request.Builder().url(endpoint("/pin")).post(body.toString().toRequestBody(JSON)))
+    }
+
+    override fun sendTyping(chatId: Long, topicId: Long?, action: String) {
+        val body = JSONObject().put("chat_id", chatId).put("action", action)
+        topicId?.let { body.put("topic_id", it) }
+        call(Request.Builder().url(endpoint("/typing")).post(body.toString().toRequestBody(JSON)))
+    }
+
+    override fun searchChats(query: String, limit: Int): List<Chat> {
+        val url = endpoint("/search_chats?limit=$limit&q=") + URLEncoder.encode(query, "UTF-8")
+        val json = JSONArray(call(Request.Builder().url(url)))
+        return List(json.length()) { Chat.fromJson(json.getJSONObject(it)) }
+    }
+
+    override fun searchMessages(query: String, chatId: Long?, topicId: Long?, limit: Int): List<SearchHit> {
+        var url = endpoint("/search_messages?limit=$limit&q=") + URLEncoder.encode(query, "UTF-8")
+        if (chatId != null) url += "&chat_id=$chatId" + topicParam(topicId, "&")
+        val json = JSONArray(call(Request.Builder().url(url)))
+        return List(json.length()) { SearchHit.fromJson(json.getJSONObject(it)) }
     }
 
     // A file's bytes, or null for 404
