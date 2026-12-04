@@ -29,7 +29,7 @@ object SaveLocation {
     fun volume(context: Context): String =
         (if (wantsSd(context)) sdVolume(context) else null) ?: MediaStore.VOLUME_EXTERNAL_PRIMARY
 
-    // "Downloads/TG Flip" or "the SD card's Downloads/TG Flip", for the status lines
+    // "Downloads/Dpadgram" or "the SD card's Downloads/Dpadgram", for the status lines
     fun place(context: Context, volume: String, folder: String): String =
         context.getString(if (volume == MediaStore.VOLUME_EXTERNAL_PRIMARY) R.string.save_place_phone else R.string.save_place_sd, folder)
 

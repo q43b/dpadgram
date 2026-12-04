@@ -39,7 +39,7 @@ def server_info_text():
     who = f'your account is "{acc.name}"' + (", an admin" if acc.admin else "")
     mode = "Shared server" if shared_server() else "Private server"
     demo = f' It is a demo account ({acc.kind}), not Telegram.' if not acc.real else ""
-    return (f'TG Flip server {VERSION} "{CODENAME}". {mode}, {who}.{demo} '
+    return (f'Dpadgram server {VERSION} "{CODENAME}". {mode}, {who}.{demo} '
             f"Server cache: {describe_cache_setting()}.")
 
 

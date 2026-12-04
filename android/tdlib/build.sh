@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds TDLib for TG Flip from source and copies it here (libs/, java/; both git-ignored).
+# Builds TDLib for Dpadgram from source and copies it here (libs/, java/; both git-ignored).
 # Run inside WSL (Debian) from this folder:  bash build.sh
 # Needs once: sudo apt install git cmake gperf php-cli perl default-jdk-headless make g++ unzip zip curl
 # The first run downloads the TDLib source (~/td), the Android SDK + NDK 23.2 and OpenSSL 1.1.1w, and

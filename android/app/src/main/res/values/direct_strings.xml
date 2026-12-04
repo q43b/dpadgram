@@ -122,8 +122,8 @@
     <string name="call_decline">Decline</string>
     <string name="call_hang_up">Hang up</string>
     <string name="call_ok_answers">OK: answer</string>
-    <string name="call_no_answer_yet">TG Flip can\'t take calls yet (the sound part is coming): answer on another device</string>
-    <string name="call_no_sound_yet">No sound yet: TG Flip\'s sound part is coming</string>
+    <string name="call_no_answer_yet">Dpadgram can\'t take calls yet (the sound part is coming): answer on another device</string>
+    <string name="call_no_sound_yet">No sound yet: Dpadgram\'s sound part is coming</string>
     <string name="call_back_title">During a call</string>
     <string name="call_back_end">End the call</string>
     <string name="call_back_app">Back to the app (the call goes on)</string>

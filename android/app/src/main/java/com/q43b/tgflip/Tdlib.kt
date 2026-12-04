@@ -186,7 +186,7 @@ object Tdlib {
                         false, s.databaseDir.apply { mkdirs() }.path, s.filesDir.apply { mkdirs() }.path, ByteArray(0),
                         true, true, true, false, s.apiId!!, s.apiHash, "en",
                         Build.MANUFACTURER + " " + Build.MODEL, "Android " + Build.VERSION.RELEASE,
-                        "TG Flip " + BuildConfig.VERSION_NAME,
+                        "Dpadgram " + BuildConfig.VERSION_NAME,
                     )) { r -> if (r is TdApi.Error) main.post { lastError = r.message; errorCount++; changed() } }
                     applyProxy(s.proxy)
                 }
@@ -231,7 +231,7 @@ object Tdlib {
                 return@send
             }
             if (p == null) c.send(TdApi.DisableProxy()) {}
-            else c.send(TdApi.AddProxy(p, true, "TG Flip")) { a ->
+            else c.send(TdApi.AddProxy(p, true, "Dpadgram")) { a ->
                 if (a is TdApi.Error) main.post { lastError = a.message; errorCount++; changed() }
             }
         }

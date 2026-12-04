@@ -595,7 +595,7 @@ class ChatActivity : AppCompatActivity() {
         }
     }
 
-    // A file: the server gets it from Telegram, then it is saved in Downloads/TG Flip (through
+    // A file: the server gets it from Telegram, then it is saved in Downloads/Dpadgram (through
     // the media store, no permission needed from Android 10 on), where the phone's own file
     // manager finds it. The status line follows both steps. With open, the phone's app for that
     // type then opens it. A copy saved before is used again while the phone still has it.

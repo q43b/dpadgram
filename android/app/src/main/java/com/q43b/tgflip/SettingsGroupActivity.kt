@@ -319,13 +319,13 @@ class SettingsGroupActivity : AppCompatActivity() {
                 refresh()
             } else askNotifications()
         } else null,
-        // Quiet reading (2.0, QuietReading.kt): says what it does when switched on
-        SettingRow(getString(R.string.setting_quiet_reading, onOff(QuietReading.isOn(this)))) {
+        // Quiet reading (2.0, QuietReading.kt; personal dev builds only): says what it does when switched on
+        if (QuietReading.available) SettingRow(getString(R.string.setting_quiet_reading, onOff(QuietReading.isOn(this)))) {
             val on = !QuietReading.isOn(this)
             QuietReading.save(this, on)
             Toast.makeText(this, if (on) R.string.quiet_reading_on else R.string.quiet_reading_off, Toast.LENGTH_LONG).show()
             refresh()
-        },
+        } else null,
         SettingRow(getString(R.string.setting_quick_phrases, QuickPhrases(this).load().size)) {
             QuickPhrasesEditor.show(this, ::refresh)
         },

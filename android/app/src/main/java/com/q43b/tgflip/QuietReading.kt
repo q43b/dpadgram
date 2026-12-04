@@ -12,10 +12,15 @@ import android.os.Looper
 // recording, and the app doesn't make me online. Off (as Telegram's own apps): opening a chat marks it
 // read, the chat says when I type, and I'm online while the app is on screen (Telegram sends "typing"
 // only to accounts that are online, so with this on I don't see others typing either).
+// Since 2.0's release only in the owner's personal dev builds (BuildConfig.QUIET_READING, see
+// build.gradle.kts): Telegram's API terms (1.4) forbid hiding online, typing and read status, so every
+// published build behaves like Telegram's own apps, whatever was saved before.
 object QuietReading {
     private const val KEY = "quiet_reading"
 
-    fun isOn(context: Context) = prefs(context).getBoolean(KEY, false)
+    val available get() = BuildConfig.QUIET_READING
+
+    fun isOn(context: Context) = available && prefs(context).getBoolean(KEY, false)
 
     fun save(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY, on).apply()

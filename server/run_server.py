@@ -1,4 +1,4 @@
-"""Starts the TG Flip server: first-run setup, Telegram login, then the web server.
+"""Starts the Dpadgram server: first-run setup, Telegram login, then the web server.
 With --maintenancemode, first a menu for the accounts (maintenance.py).
 
 Packaged, maintenance mode runs from a copy of the program (docs/self-update-plan.md), so the
@@ -55,7 +55,7 @@ def ask_number(prompt):
 
 def first_run_setup():
     """Asks for the settings once and writes them to .env next to the program."""
-    print("TG Flip server: first-run setup")
+    print("Dpadgram server: first-run setup")
     print("Get the API ID and hash at https://my.telegram.org (API development tools).\n")
     api_id = ask_number("Telegram API ID")
     api_hash = ask("Telegram API hash")

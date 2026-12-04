@@ -225,7 +225,7 @@ class ProxyServer(val settings: ProxySettings) {
             val client = ClientConn(cIn, cOut, label, crypto) { sock.close() }
             val mediaTag = if (isMedia) " media" else ""
 
-            val ws = wsPool.get(dc, isMedia, isTestDc) ?: wsPool.connectNow(dc, isMedia, isTestDc)  // TG Flip: see connectNow
+            val ws = wsPool.get(dc, isMedia, isTestDc) ?: wsPool.connectNow(dc, isMedia, isTestDc)  // Dpadgram: see connectNow
             if (ws == null) {
                 ProxyLog.i("[$label] DC$dc$mediaTag WS pool unavailable -> fallback")
                 val ok = bridge.doFallback(

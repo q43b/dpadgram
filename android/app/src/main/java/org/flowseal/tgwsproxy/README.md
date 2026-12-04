@@ -6,7 +6,7 @@ The `proxy/` package is copied unchanged from ihtfw/tg-ws-proxy-android
 MIT license: see LICENSE next to this file. Left out: its update checker (`UpdateCheck.kt`) and
 the app around it (Compose screens, service).
 
-Changed here (marked "TG Flip" in the code): `WsPool.connectNow`, used by `ProxyServer` on a pool
+Changed here (marked "Dpadgram" in the code): `WsPool.connectNow`, used by `ProxyServer` on a pool
 miss, so a connection that comes while the pool is still filling opens its own WebSocket instead
 of going straight to the fallbacks (which hung for minutes where Cloudflare and TCP are blocked).
 And `proxy/SplitHello.kt` (2026-12-03, for MTS mobile data): `SplitHelloSocket` splits the TLS
@@ -15,7 +15,7 @@ and `CfAddress` reaches the relays at a big Cloudflare site's address that passe
 `CfWorkerPool`, `CfH2Transport`); `CfAddress.forget()` makes the next connection check again (TG
 Flip calls it when the network comes back or changes). Keep these when updating.
 
-TG Flip runs it inside the app for Direct mode accounts that choose "tg-ws-proxy"
+Dpadgram runs it inside the app for Direct mode accounts that choose "tg-ws-proxy"
 (`com.q43b.tgflip.WsProxy`): a local MTProto proxy on 127.0.0.1 that TDLib connects to, and which
 carries the traffic to Telegram over WebSocket. To update it, copy the newer `proxy/` folder over
 this one and note the commit here.

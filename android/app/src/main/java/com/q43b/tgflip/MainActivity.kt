@@ -71,7 +71,7 @@ class MainActivity : AppCompatActivity() {
     private var askedLocalNetwork = false  // asked once per screen, so a refusal doesn't loop
     private var askedDirectSetup = false  // a Direct account not logged in: its setup opens once per screen
 
-    // Android 17+: "Allow TG Flip to access local network devices?"; allowed = connect now
+    // Android 17+: "Allow Dpadgram to access local network devices?"; allowed = connect now
     private val askLocalNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (allowed) start() else showStatus(getString(R.string.local_network_needed))
     }

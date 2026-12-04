@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">TG Flip</string>
+    <string name="app_name">Dpadgram</string>
     <string name="group_account_title">Accounts</string>
     <string name="group_look_title">Look</string>
     <string name="group_chats_title">Chats</string>
@@ -92,7 +92,7 @@
     <string name="under_the_hood_load_theme">Load a theme from a file</string>
     <string name="conn_direct">Direct</string>
     <string name="account_kind_title">How does it reach Telegram?</string>
-    <string name="account_kind_server">Through my TG Flip server on a PC</string>
+    <string name="account_kind_server">Through my Dpadgram server on a PC</string>
     <string name="account_kind_direct">Directly from this phone (no PC needed)</string>
     <string name="account_kind_direct_short">Direct</string>
     <string name="account_kind_server_short">Server (%1$s)</string>
@@ -103,7 +103,7 @@
     <string name="account_token_missing">missing</string>
     <string name="account_reach_row">Reach the server over: %1$s</string>
     <string name="account_reach_title">How does the phone reach the server?</string>
-    <string name="direct_needs_dev">This account uses Direct mode, which this build of TG Flip doesn\'t have</string>
+    <string name="direct_needs_dev">This account uses Direct mode, which this build of Dpadgram doesn\'t have</string>
     <string name="direct_not_logged_in">Direct mode: not logged in yet (Settings › Network)</string>
     <string name="under_the_hood_tdlib_test">🧪 TDLib test (dev builds)</string>
     <!-- Under the hood > Local cache (LocalCacheActivity) -->
@@ -266,7 +266,7 @@
     <string name="loading_topics">Loading topics…</string>
     <string name="no_topics">No topics</string>
     <string name="error_bad_token">Wrong token</string>
-    <string name="local_network_needed">TG Flip needs access to your home network to reach the server: allow it in the phone\'s Settings > Apps > TG Flip > Permissions (Nearby devices / Local network), then come back</string>
+    <string name="local_network_needed">Dpadgram needs access to your home network to reach the server: allow it in the phone\'s Settings > Apps > Dpadgram > Permissions (Nearby devices / Local network), then come back</string>
     <string name="error_no_server">Can\'t reach server</string>
     <string name="offline_saved">Offline: showing saved copy</string>
     <string name="error_bad_address">Invalid server address</string>
@@ -548,8 +548,8 @@
     <string name="call_bar_ok">OK: back to the call</string>
     <string name="file_already_saved">Already saved in %1$s</string>
     <string name="file_no_app">No app on this phone opens %1$s files (it\'s saved in %2$s)</string>
-    <string name="save_place_phone">%1$s/TG Flip</string>
-    <string name="save_place_sd">the SD card\'s %1$s/TG Flip</string>
+    <string name="save_place_phone">%1$s/Dpadgram</string>
+    <string name="save_place_sd">the SD card\'s %1$s/Dpadgram</string>
     <string name="save_to">Save downloads to: %1$s</string>
     <string name="save_to_phone">Phone memory</string>
     <string name="save_to_sd">SD card</string>
@@ -590,10 +590,10 @@
     <string name="setting_quiet_reading">Quiet reading: %1$s</string>
     <string name="quiet_reading_on">Quiet reading on: chats are marked read only with F1 (Mark as read), nobody sees you typing or online, and you don\'t see others typing</string>
     <string name="quiet_reading_off">Quiet reading off: opening a chat marks it read, and others see you typing and online, as in Telegram</string>
-    <string name="notifications_ask">To get notifications, TG Flip stays connected to Telegram all the time, even with no screen open. This uses more battery and mobile data. A small notification shows while it is connected.</string>
+    <string name="notifications_ask">To get notifications, Dpadgram stays connected to Telegram all the time, even with no screen open. This uses more battery and mobile data. A small notification shows while it is connected.</string>
     <string name="notifications_turn_on">Turn on</string>
     <string name="notifications_direct_only">Notifications work with Direct accounts only for now</string>
-    <string name="app_version">TG Flip %1$s \"%2$s\"</string>
+    <string name="app_version">Dpadgram %1$s \"%2$s\"</string>
     <string name="under_the_hood_title">Under the hood</string>
     <string name="under_the_hood_live_logs">Live logs</string>
     <string name="under_the_hood_live_logs_missing">Live logs (needs the logging module)</string>
@@ -742,6 +742,6 @@
         <item quantity="other">Added %1$d pictures</item>
     </plurals>
     <string name="server_old_title">The server needs an update</string>
-    <string name="server_old_message">This TG Flip server is version %1$s. Search, the archive, muting, drafts, joining and blocking, contacts, and typing and online status need server %2$s or newer, and won\'t work until it is updated (on the PC: Maintenance mode, then Update).</string>
-    <string name="server_old_feature">This needs TG Flip server %1$s or newer</string>
+    <string name="server_old_message">This Dpadgram server is version %1$s. Search, the archive, muting, drafts, joining and blocking, contacts, and typing and online status need server %2$s or newer, and won\'t work until it is updated (on the PC: Maintenance mode, then Update).</string>
+    <string name="server_old_feature">This needs Dpadgram server %1$s or newer</string>
 </resources>

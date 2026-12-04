@@ -128,13 +128,13 @@ class Bridge(
         var chosen: String? = null
         for (base in ctx.balancer.domainsForDc(dc)) {
             val domain = "kws$dc.$base"
-            val host = CfAddress.hostFor(domain)  // TG Flip: CfAddress
+            val host = CfAddress.hostFor(domain)  // Dpadgram: CfAddress
             try {
                 ws = RawWebSocket.connect(host, domain, timeoutMs = 10_000, secure = !ctx.settings.disableSecure)
                 chosen = base
                 break
             } catch (e: Exception) {
-                CfAddress.failed(host)  // TG Flip
+                CfAddress.failed(host)  // Dpadgram
                 ProxyLog.w("[${client.label}] DC$dc$mediaTag CF proxy failed: ${errStr(e)}")
             }
         }

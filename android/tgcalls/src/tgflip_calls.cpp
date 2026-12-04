@@ -1,9 +1,9 @@
-// TG Flip's glue between the app (CallEngine.kt, dev builds) and Telegram's tgcalls (docs/calls-plan.md).
+// Dpadgram's glue between the app (CallEngine.kt, dev builds) and Telegram's tgcalls (docs/calls-plan.md).
 // One call at a time: start() makes a tgcalls Instance from what TDLib's CallStateReady says, signalling
 // goes both ways through TDLib (onSignaling -> sendCallSignalingData, UpdateNewCallSignalingData ->
 // receiveSignaling), stop() ends it and release() frees it. The sound goes through WebRTC's Java audio
 // device module (made on the Java side), wrapped so calls it doesn't support don't crash.
-// Written for TG Flip (MIT); tgcalls is LGPL-3.0, WebRTC BSD.
+// Written for Dpadgram (MIT); tgcalls is LGPL-3.0, WebRTC BSD.
 
 #include <jni.h>
 #include <android/log.h>

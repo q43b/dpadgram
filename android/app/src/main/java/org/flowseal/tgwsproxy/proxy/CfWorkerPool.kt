@@ -168,14 +168,14 @@ class CfWorkerPool(private val ctx: ProxyContext) {
     private fun connectOne(workerDomains: List<String>, fallbackDst: String, dc: Int): Pair<RawWebSocket, String>? {
         val path = workerPath(fallbackDst, dc)
         for (domain in availableDomains(workerDomains)) {
-            val host = CfAddress.hostFor(domain)  // TG Flip: CfAddress
+            val host = CfAddress.hostFor(domain)  // Dpadgram: CfAddress
             try {
                 val ws = RawWebSocket.connect(host, domain, timeoutMs = 8_000, path = path, secure = !settings.disableSecure)
                 return ws to domain
             } catch (e: InterruptedException) {
                 throw e
             } catch (e: Exception) {
-                CfAddress.failed(host)  // TG Flip
+                CfAddress.failed(host)  // Dpadgram
                 ProxyLog.d { "CF worker pool connect DC$dc via $domain for $fallbackDst failed: ${errStr(e)}" }
             }
         }

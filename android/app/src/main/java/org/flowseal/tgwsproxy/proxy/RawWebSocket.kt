@@ -183,7 +183,7 @@ class RawWebSocket private constructor(
             sni: String? = null,
             secure: Boolean = true,
         ): RawWebSocket {
-            val raw = SplitHelloSocket()  // TG Flip: see SplitHello.kt
+            val raw = SplitHelloSocket()  // Dpadgram: see SplitHello.kt
             var sock: Socket = raw
             try {
                 raw.tcpNoDelay = true

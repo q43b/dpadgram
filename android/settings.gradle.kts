@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TG Flip"
+rootProject.name = "Dpadgram"
 include(":app")
  

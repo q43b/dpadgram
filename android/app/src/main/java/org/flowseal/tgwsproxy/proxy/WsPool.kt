@@ -227,7 +227,7 @@ class WsPool(private val ctx: ProxyContext) {
     }
 
     /**
-     * TG Flip change (not upstream): a WebSocket opened right now, for a pool miss (the pool is still
+     * Dpadgram change (not upstream): a WebSocket opened right now, for a pool miss (the pool is still
      * filling when the first connections come, as TDLib's do right at start). Before this, a miss went
      * straight to the fallbacks, which hung for minutes where Cloudflare and plain TCP are blocked.
      */

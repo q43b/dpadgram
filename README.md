@@ -1,4 +1,6 @@
-# Telegram Flip Client
+# dpadgram
+
+Dpadgram, an unofficial Telegram client for keypad phones. It uses the Telegram API and is part of the Telegram ecosystem, but it isn't made or endorsed by Telegram.
 
 A personal, study-oriented project: use Telegram on an Android 10 flip phone with a d-pad, in a region where Telegram is blocked. The app can talk to Telegram itself (Direct mode, through a proxy built into the app), or through a Python server on my own PC (Server mode). Important: vibecoded with Claude!
 
@@ -16,9 +18,9 @@ Taken on the Kyocera flip phone with 2.0 "Plasma" and its default Slate theme. T
 
 What the app (2.0 "Plasma") does:
 
-- **Two ways to reach Telegram:** **Direct mode** talks to Telegram itself through TDLib (Telegram's own library), with no PC needed, through an MTProto or SOCKS5 proxy (save several and switch) or a built-in [tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy); on a Russian mobile network that blocks Telegram, the built-in proxy gets through by splitting its TLS hello and reaching Cloudflare through an address range the filter leaves alone. **Server mode** goes through a TG Flip server on a home PC
+- **Two ways to reach Telegram:** **Direct mode** talks to Telegram itself through TDLib (Telegram's own library), with no PC needed, through an MTProto or SOCKS5 proxy (save several and switch) or a built-in [tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy); on a Russian mobile network that blocks Telegram, the built-in proxy gets through by splitting its TLS hello and reaching Cloudflare through an address range the filter leaves alone. **Server mode** goes through a Dpadgram server on a home PC
 - **Chats:** the chat list with profile photos, unread counts and a preview of the newest message ("typing…" and drafts too); Telegram's archive; muting; search across chats and messages, contacts, public groups and channels; folders of your own (with a total unread count, and the option to hide their chats from the main list); forum groups as a topic list; offline reading of the last chats and messages
-- **Messages:** read and send, reply (with a quote of the original), edit, forward, delete (only the options Telegram allows), react, pin and unpin, drafts shared with your other devices, links and @mentions that open in the app, ✓✓ when the other person has read your message, "Request reads" in small groups, online status and "typing…", and **Quiet reading**, which keeps you invisible: nobody sees you online or typing, and chats are only marked read when you press a key
+- **Messages:** read and send, reply (with a quote of the original), edit, forward, delete (only the options Telegram allows), react, pin and unpin, drafts shared with your other devices, links and @mentions that open in the app, ✓✓ when the other person has read your message, "Request reads" in small groups, online status and "typing…"
 - **A chat screen in three styles:** a tidy list, bubbles, or an inbox that opens one message at a time; day separators and a pinned message bar
 - **Media:** photos (full screen with zoom, move and rotate; download the original), videos and round video messages, voice messages (play and record), files (open them or save them to the phone or the SD card, send any file), GIFs that play while their message is highlighted, polls and quizzes with voting, shared contacts and places. Media is sent optimized for a slow connection or as the original, your choice
 - **Stickers:** pictures in the chat, still or moving (made on the phone in Direct mode; in Server mode the server's Animated stickers module makes them), a sticker picker with your recent, favorite and installed packs, local favourites with no limit, your own descriptions for data saver mode; custom emoji as small pictures in text and reactions
@@ -46,15 +48,15 @@ Inside the app, every screen talks to a `Backend` interface, so the same screens
 
 ## Getting it running
 
-Everything is on the [Releases](https://github.com/q43b/telegram-flip-client/releases) page. On first start the app asks how it should reach Telegram: **directly** (Direct mode, nothing else needed) or **through a TG Flip server** on your PC. You can add more accounts of either kind later in Settings > Accounts.
+Everything is on the [Releases](https://github.com/q43b/dpadgram/releases) page. On first start the app asks how it should reach Telegram: **directly** (Direct mode, nothing else needed) or **through a Dpadgram server** on your PC. You can add more accounts of either kind later in Settings > Accounts.
 
 ### Direct mode (just the phone)
 
-1. Download `TG-Flip-<version>.apk` to the phone and install it (allow installing from unknown sources if asked). It needs Android 7 or newer.
+1. Download `Dpadgram-<version>.apk` to the phone and install it (allow installing from unknown sources if asked). It needs Android 7 or newer.
 2. Get your own API ID and API hash at https://my.telegram.org ("API development tools"), on any device.
 3. In the app, choose "Directly from this phone", then fill in the API ID and hash, pick a proxy if Telegram is blocked for you (the built-in tg-ws-proxy needs nothing to fill in), and log in by scanning a QR code with Telegram on another phone or computer (Settings > Devices > Link Desktop Device), then your two-step password if you have one. Logging in with your phone number works too, but Telegram often holds the login code back from apps like this one; if it doesn't come, the code screen switches to a QR code with one key.
 
-**Want voice calls?** `TG-Flip-dev-<version>.apk` is the dev build: a separate app ("TG Flip (dev)") that installs next to the normal one and also has voice calls. They are untested where it matters (the sound), so treat them as an experiment.
+**Want voice calls?** `Dpadgram-dev-<version>.apk` is the dev build: a separate app ("Dpadgram (dev)") that installs next to the normal one and also has voice calls. They are untested where it matters (the sound), so treat them as an experiment.
 
 ### Server mode (a PC at home)
 
@@ -71,7 +73,7 @@ Later runs just start. Settings and the logins stay next to the exe (`.env`, `ac
 
 > **The phone can't connect although the server started?** Windows probably treats your home Wi-Fi as a "Public" network, where it blocks incoming connections. Set it to Private: Settings > Network & internet > Wi-Fi > (your network) > Network profile type > Private.
 
-**The app:** install the APK as above, choose "Through my TG Flip server on a PC", and enter your PC's IP address on the home network (e.g. `192.168.1.20`), port `9436`, and the app token. The phone must be on the same Wi-Fi as the PC (routers often have separate 2.4 GHz and 5 GHz networks: pick the PC's). On newer Android versions, allow "Nearby devices" when asked: that's how Android lets apps reach your home network. The 2.0 app needs server 2.0 for search, the archive, muting, drafts and the other new chat features; with an older server it says so.
+**The app:** install the APK as above, choose "Through my Dpadgram server on a PC", and enter your PC's IP address on the home network (e.g. `192.168.1.20`), port `9436`, and the app token. The phone must be on the same Wi-Fi as the PC (routers often have separate 2.4 GHz and 5 GHz networks: pick the PC's). On newer Android versions, allow "Nearby devices" when asked: that's how Android lets apps reach your home network. The 2.0 app needs server 2.0 for search, the archive, muting, drafts and the other new chat features; with an older server it says so.
 
 ### Keys
 
@@ -94,8 +96,8 @@ Later runs just start. Settings and the logins stay next to the exe (`.env`, `ac
 Needs Python 3.15 (from python.org).
 
 ```powershell
-git clone https://github.com/q43b/telegram-flip-client.git
-cd telegram-flip-client
+git clone https://github.com/q43b/dpadgram.git
+cd dpadgram
 py -3.15 -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r server\requirements.txt
@@ -111,7 +113,7 @@ To build the Windows zip: `pip install -r server\requirements-build.txt`, then `
 
 Direct mode needs two native libraries built first, in WSL (Debian): `android/tdlib/build.sh` (TDLib) and then `android/stickeranim/build.sh` (moving stickers). Dev builds also need `android/tgcalls/build.sh` (voice calls: Telegram's tgcalls and WebRTC). Their output is git-ignored.
 
-Then open `android/` in Android Studio. **Run** installs a dev build, a separate app called "TG Flip (dev)", so it sits next to a release install.
+Then open `android/` in Android Studio. **Run** installs a dev build, a separate app called "Dpadgram (dev)", so it sits next to a release install.
 
 Release builds (`gradlew assembleRelease`) are signed with your own key: create one with `keytool`, then copy `android/keystore.properties.example` to `android/keystore.properties` and fill it in. That file and the key are git-ignored. Without them, release builds come out unsigned.
 
@@ -157,7 +159,7 @@ PROJECT_BRIEF.md           Goals, decisions, milestones
 
 - **Native app instead of the phone's browser:** in the browser, the d-pad moved focus two items at a time. The native app handles keys directly. On screens with a text box, the phone's keyboard app swallows OK before the app sees it, so the message list takes OK in `onKeyPreIme`, which runs first.
 - **Push plus resync:** the WebSocket only delivers new events, so after a reconnect the app refetches current state instead of trusting what it saw before.
-- **Keeping the user in control:** opening a chat never marks it as read; that is a separate key press, because it sends a read receipt.
+- **Playing by Telegram's rules:** reading, typing and online status work as in Telegram's own apps, as the API terms require; F1 "Mark as read" also marks a chat read without opening it.
 - **Resilience behind a flaky proxy:** the MTProxy sometimes leaves the Telegram connection broken (`MTPROTO_CLUSTER_INVALID`). The server reconnects from scratch and retries the request once, and a watchdog checks the connection every two minutes.
 - **Forum unread counts:** Telegram's own unread counter for a forum group goes stale, so the server adds up the topics' counts instead.
 

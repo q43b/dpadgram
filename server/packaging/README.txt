@@ -1,7 +1,7 @@
-TG Flip server (Windows)
+Dpadgram server (Windows)
 ========================
 
-The server the TG Flip phone app talks to. Python and all libraries are included.
+The server the Dpadgram phone app talks to. Python and all libraries are included.
 
 First run
 ---------
@@ -47,7 +47,7 @@ Its menu:
      checked against it first), switch modules on or off, remove them.
      Installed modules live in the modules folder here. A module is a program
      with access to every account on this server: only install modules from
-     the TG Flip releases page.
+     the Dpadgram releases page.
   u) Update the server: finds a newer version on GitHub (pre-releases only if
      you say so), or installs a zip you downloaded; checks it against its
      .sha256, puts it in place and keeps the old version for r) Roll back.

@@ -17,7 +17,7 @@ newer = None  # the newest stable release found, or None
 def server_update_text():
     if newer is None:
         return None
-    return (f"A newer TG Flip server is out: {newer.version} (this one is {VERSION}). Update it on "
+    return (f"A newer Dpadgram server is out: {newer.version} (this one is {VERSION}). Update it on "
             "the PC: Maintenance mode, u) Update.")
 
 

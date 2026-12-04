@@ -199,7 +199,7 @@ class TdlibSpikeActivity : AppCompatActivity() {
                     )) { r -> if (r is TdApi.Error) main.post { auth = "parameters refused: ${r.message}"; redraw() } }
                     // The proxy before anything connects
                     val proxy = parseProxy(prefs.getString("proxy", "").orEmpty())
-                    if (proxy != null) c.send(TdApi.AddProxy(proxy, true, "TG Flip test")) { r ->
+                    if (proxy != null) c.send(TdApi.AddProxy(proxy, true, "Dpadgram test")) { r ->
                         if (r is TdApi.Error) main.post { connection = "proxy refused: ${r.message}"; redraw() }
                     } else c.send(TdApi.DisableProxy()) {}
                 }

@@ -10,7 +10,7 @@ import urllib.request
 
 from tgflip.settings import app_version_key
 
-RELEASES_URL = "https://api.github.com/repos/q43b/telegram-flip-client/releases?per_page=100"
+RELEASES_URL = "https://api.github.com/repos/q43b/dpadgram/releases?per_page=100"
 HEADERS = {"Accept": "application/vnd.github+json", "User-Agent": "tgflip-server"}
 
 

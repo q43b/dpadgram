@@ -10,7 +10,7 @@ import java.net.SocketImpl
 import javax.net.SocketFactory
 
 /**
- * TG Flip change (not upstream): the address the Cloudflare relays are reached at. Cloudflare
+ * Dpadgram change (not upstream): the address the Cloudflare relays are reached at. Cloudflare
  * answers any of its sites on any of its addresses, and the mobile filter (MTS, Dec 2026)
  * throttles some Cloudflare ranges (the relays' own 104.21/172.67 among them) but not others:
  * there a connection opens, its first packet comes back, then nothing. So the relays borrow the
@@ -51,7 +51,7 @@ object CfAddress {
     fun hostFor(domain: String): String = get()?.hostAddress ?: domain
 
     /**
-     * TG Flip: the network changed or came back (it may have been blocked when the last check ran,
+     * Dpadgram: the network changed or came back (it may have been blocked when the last check ran,
      * leaving no address): the next connection checks again, from scratch.
      */
     fun forget() {
@@ -144,7 +144,7 @@ object CfAddress {
 }
 
 /**
- * TG Flip change (not upstream): cuts the TLS ClientHello into two TLS records, the cut inside
+ * Dpadgram change (not upstream): cuts the TLS ClientHello into two TLS records, the cut inside
  * the server name (SNI). Some mobile networks (MTS, Russia, Dec 2026) drop connections by the
  * SNI in the first record and don't join records back together; servers must accept a
  * handshake split over records (TLS 1.2/1.3 allow it). Only the first record is touched,

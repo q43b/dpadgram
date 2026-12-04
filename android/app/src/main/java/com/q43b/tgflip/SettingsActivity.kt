@@ -143,7 +143,7 @@ class SettingsActivity : AppCompatActivity() {
         SettingsGroupActivity.start(this, SettingsGroupActivity.Group.entries[position])
 
     companion object {
-        private const val RELEASES_URL = "https://github.com/q43b/telegram-flip-client/releases/tag/"
+        private const val RELEASES_URL = "https://github.com/q43b/dpadgram/releases/tag/"
 
         fun start(activity: Activity) {
             activity.startActivity(Intent(activity, SettingsActivity::class.java))

@@ -94,7 +94,7 @@ async def log_in(server, entry):
             await acc.client.start(phone=lambda: ask("Phone number, with the country code (+7...)"))
             me = await acc.client.get_me()
         if me.bot:
-            print("  That is a bot. TG Flip only works with people's accounts.")
+            print("  That is a bot. Dpadgram only works with people's accounts.")
             await acc.client.log_out()
             return False
         return True
@@ -155,7 +155,7 @@ async def add(server, entries):
     accounts.save(entries + [entry])
     entries.append(entry)
     print(f"\nAdded \"{name}\". Its app token: {token}")
-    print("Enter it in that person's TG Flip app: Settings > Network > the server's token.")
+    print("Enter it in that person's Dpadgram app: Settings > Network > the server's token.")
     print("It is not shown again here (it is in accounts.json; keep that file private).")
 
 
@@ -272,7 +272,7 @@ def toggle_mode(server):
 async def menu(server):
     """The menu. True = start the server afterwards, False = quit."""
     entries = accounts.load()
-    print("\nTG Flip server: maintenance mode")
+    print("\nDpadgram server: maintenance mode")
     if os.environ.get("TGFLIP_MAINTENANCE_COPY"):
         update_menu.repair()  # an update cut off halfway: the version from before it, back in place
     while True:

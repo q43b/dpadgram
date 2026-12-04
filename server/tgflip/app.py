@@ -57,7 +57,7 @@ async def lifespan(app: FastAPI):
         acc.watchdog = asyncio.create_task(watchdog())
     print("Shared server" if shared_server() else "Private server")
     await module_loader.start_all()
-    print(f"TG Flip server {VERSION} \"{CODENAME}\" started successfully")
+    print(f"Dpadgram server {VERSION} \"{CODENAME}\" started successfully")
     yield
     await module_loader.stop_all()
     cleaner.cancel()

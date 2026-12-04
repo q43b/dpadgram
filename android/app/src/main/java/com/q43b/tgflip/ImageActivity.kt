@@ -40,7 +40,7 @@ import java.nio.ByteBuffer
 // settings apply.
 // F2 opens a menu: Zoom (then Up/Down zoom in and out), Move around (then the arrow keys
 // move the picture), Rotate 90° clockwise, and Download photo (the full-size original into
-// the phone's Pictures/TG Flip folder). OK, Back or F1 ends a mode. Outside a mode Left or
+// the phone's Pictures/Dpadgram folder). OK, Back or F1 ends a mode. Outside a mode Left or
 // Back closes the screen.
 class ImageActivity : AppCompatActivity() {
     private enum class Mode { NONE, ZOOM, MOVE }
@@ -190,7 +190,7 @@ class ImageActivity : AppCompatActivity() {
         ))
     }
 
-    // Asks the server for the full-size original and saves it in Pictures/TG Flip, where the
+    // Asks the server for the full-size original and saves it in Pictures/Dpadgram, where the
     // phone's own picture apps find it. Through the media store, which needs no permission
     // from Android 10 on; older phones only get a note.
     private fun download() {
@@ -378,7 +378,7 @@ class ImageActivity : AppCompatActivity() {
         // Moving stickers come smaller than still ones: 384 px on the 480 px wide screen is barely
         // softer, and 30% lighter to make and play than 512 (measured, 2026-11-07)
         private const val ANIMATED_PX = 384
-        private const val SAVE_FOLDER = "TG Flip"
+        private const val SAVE_FOLDER = "Dpadgram"
         private const val ZOOM_STEP = 1.25f
         private const val MAX_ZOOM = 6f
         private const val MOVE_STEP = 0.15f  // of the screen's width or height per press

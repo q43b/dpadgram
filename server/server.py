@@ -1,4 +1,4 @@
-"""The TG Flip server. Its code is in the tgflip package (docs/self-update-plan.md); this file
+"""The Dpadgram server. Its code is in the tgflip package (docs/self-update-plan.md); this file
 puts it together, so `uvicorn server:app` and `python run_server.py` work as always, and
 offers its names to the module loader and maintenance mode.
 

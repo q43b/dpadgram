@@ -113,7 +113,7 @@ def unpack(zip_path):
                     print(f"  The zip has a file outside its folder: {name}. Not installed.")
                     return None
             if f"tgflip-server/{EXE}" not in names or not any(n.startswith(f"tgflip-server/{CONTENTS}/") for n in names):
-                print("  That zip isn't a TG Flip server (no tgflip-server.exe and _internal). Not installed.")
+                print("  That zip isn't a Dpadgram server (no tgflip-server.exe and _internal). Not installed.")
                 return None
             print("  Unpacking...")
             z.extractall(STAGING)

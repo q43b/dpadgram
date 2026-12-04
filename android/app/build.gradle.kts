@@ -1,4 +1,4 @@
-﻿import java.util.Properties
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -10,6 +10,18 @@ val keystoreProperties = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
+
+// Quiet reading (QuietReading.kt) hides online, typing and read status, which Telegram's API terms
+// forbid (1.4), so published builds don't have it. The owner keeps it for personal use: android/local.properties
+// (git-ignored) with tgflip.quietReading=true turns it on in dev builds made on the owner's PC, whose version then
+// ends in "-dev-personal" so such a build is never mistaken for one to publish. -Ptgflip.quietReading=false
+// on the command line turns it off for a dev APK that goes on a release page.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val personalQuietReading = (findProperty("tgflip.quietReading") as String?
+    ?: localProperties.getProperty("tgflip.quietReading")) == "true"
 
 android {
     namespace = "com.q43b.tgflip"
@@ -28,6 +40,7 @@ android {
         // The era's name, shown after the version (from 0.13.0-beta): Almost Liquid for
         // 0.13.0-beta to 0.17.0-beta, Melted from 1.0.0, Plasma from 2.0.0; release titles use it too
         buildConfigField("String", "CODENAME", "\"Plasma\"")
+        buildConfigField("boolean", "QUIET_READING", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -51,11 +64,12 @@ android {
             }
             signingConfig = signingConfigs.findByName("release")
         }
-        // Dev builds are a separate app ("TG Flip (dev)", its own name in src/debug),
+        // Dev builds are a separate app ("Dpadgram (dev)", its own name in src/debug),
         // so they install next to the release instead of clashing with its signing key
         debug {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-dev"
+            versionNameSuffix = if (personalQuietReading) "-dev-personal" else "-dev"
+            buildConfigField("boolean", "QUIET_READING", personalQuietReading.toString())
         }
     }
     // Direct mode's native libraries (docs/direct-mode-plan.md), built in WSL and git-ignored, so a fresh

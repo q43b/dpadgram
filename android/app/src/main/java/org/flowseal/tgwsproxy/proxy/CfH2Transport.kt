@@ -227,11 +227,11 @@ internal class OkHttpCfH2Transport(host: String, base: OkHttpClient = sharedClie
         fun clientBuilder(): OkHttpClient.Builder = OkHttpClient.Builder()
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
             .proxy(Proxy.NO_PROXY)
-            .socketFactory(SplitHelloSocket.factory)  // TG Flip: see SplitHello.kt
+            .socketFactory(SplitHelloSocket.factory)  // Dpadgram: see SplitHello.kt
             .dns(object : okhttp3.Dns {
                 override fun lookup(hostname: String): List<java.net.InetAddress> =
                     CfAddress.get()?.let { listOf(it) } ?: okhttp3.Dns.SYSTEM.lookup(hostname)
-            })  // TG Flip: CfAddress
+            })  // Dpadgram: CfAddress
             .followRedirects(false)
             .followSslRedirects(false)
             .retryOnConnectionFailure(true)

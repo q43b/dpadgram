@@ -15,7 +15,7 @@ import java.io.InputStream
 // Files as documents, both ways (F2 > Send media > Send file, and OK > Download file on a
 // file message). Sending: reads the chosen file's name and size; the file itself is streamed
 // from the picker's Uri while sending, never held in memory. Receiving: saves what the server
-// fetched into the phone's Downloads/TG Flip folder through the media store, which needs no
+// fetched into the phone's Downloads/Dpadgram folder through the media store, which needs no
 // permission from Android 10 on. Reads and writes files, so call from a background thread.
 object FileSender {
     class Prepared(val uri: Uri, val name: String, val size: Long)
@@ -24,7 +24,7 @@ object FileSender {
     class TooLargeException : IOException("Over 100 MB")
 
     const val MAX_BYTES = 100L * 1024 * 1024
-    private const val SAVE_FOLDER = "TG Flip"
+    private const val SAVE_FOLDER = "Dpadgram"
 
     fun prepare(context: Context, uri: Uri): Prepared {
         var name = ""
@@ -54,7 +54,7 @@ object FileSender {
     fun open(context: Context, uri: Uri): InputStream =
         context.contentResolver.openInputStream(uri) ?: throw IOException("Can't read the file")
 
-    // Copies the downloaded file into Downloads/TG Flip, on the phone or the SD card (SaveLocation). Marked pending while it is written, so
+    // Copies the downloaded file into Downloads/Dpadgram, on the phone or the SD card (SaveLocation). Marked pending while it is written, so
     // no file manager shows half a file; the media store renames a name that is already taken.
     @RequiresApi(Build.VERSION_CODES.Q)
     fun saveToDownloads(context: Context, source: File, name: String, mime: String): Uri {
@@ -80,7 +80,7 @@ object FileSender {
         }
     }
 
-    // Which copy in Downloads/TG Flip came from which message, so opening or downloading it
+    // Which copy in Downloads/Dpadgram came from which message, so opening or downloading it
     // again uses that copy instead of fetching it once more (per account: ids repeat between them).
     private fun saved(context: Context) = context.getSharedPreferences("saved_files", Context.MODE_PRIVATE)
     private fun key(context: Context, chatId: Long, messageId: Long) = "${Profiles.suffix(context)}|$chatId|$messageId"
