@@ -17,7 +17,7 @@ object ThemeSetting {
     )
 
     fun load(context: Context): Int =
-        prefs(context).getInt(KEY, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        prefs(context).getInt(KEY, AppCompatDelegate.MODE_NIGHT_YES)  // dark by default since 2.0 (owner)
 
     @StringRes
     fun label(mode: Int): Int = choices.firstOrNull { it.first == mode }?.second ?: R.string.theme_follow_phone

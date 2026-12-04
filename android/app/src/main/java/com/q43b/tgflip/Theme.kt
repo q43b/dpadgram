@@ -146,6 +146,7 @@ object Themes {
     private val BUILT_INS = listOf("slate", "pixel", "classic", "terminal", "sketchbook", "moe")  // the first is the default, and every theme's base
     private const val KEY_THEME = "theme_id"
     private const val KEY_UI_SIZE = "ui_size"
+    const val DEFAULT_UI_SIZE = 70  // since 2.0 (owner): fits more on the small screen
     val UI_SIZES = listOf(50, 60, 70, 80, 90, 100, 115, 130)  // percent (50-70 since 2.0); Custom… takes any in UI_SIZE_RANGE
     val UI_SIZE_RANGE = 50..200
 
@@ -248,7 +249,7 @@ object Themes {
     // Every theme size is multiplied by this (Appearance > UI size)
     fun scale(context: Context): Float = uiSize(context) / 100f
 
-    fun uiSize(context: Context): Int = prefs(context).getInt(KEY_UI_SIZE, 100).coerceIn(UI_SIZE_RANGE)
+    fun uiSize(context: Context): Int = prefs(context).getInt(KEY_UI_SIZE, DEFAULT_UI_SIZE).coerceIn(UI_SIZE_RANGE)
 
     fun saveUiSize(context: Context, percent: Int) = prefs(context).edit().putInt(KEY_UI_SIZE, percent).apply()
 
