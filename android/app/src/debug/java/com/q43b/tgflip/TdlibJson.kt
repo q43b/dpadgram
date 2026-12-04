@@ -52,6 +52,23 @@ object TdlibJson {
         .put("forum", isForum(chat))
         .putOrNull("last", chat.lastMessage?.let(::lastMessagePreview))
         .putOrNull("photo", photoIdOf(chat))
+        .put("muted", isMuted(chat))
+        .putOrNull("draft", draftText(chat.draftMessage))
+        .put("archived", isArchived(chat))
+        .put("self", chat.id == myId && myId != 0L)
+
+    fun isArchived(chat: TdApi.Chat) = chat.positions.any { it.list is TdApi.ChatListArchive }
+
+    // A draft's text (messages.py draft_text), null for none
+    fun draftText(draft: TdApi.DraftMessage?): String? =
+        ((draft?.content as? TdApi.DraftMessageContentText)?.text?.text)?.takeIf { it.isNotEmpty() }
+
+    // Muted (2.0, muting.py): muted on its own. A chat that follows the account's default isn't marked, even
+    // where that default is off (many people turn group notifications off; then every group would be 🔇)
+    fun isMuted(chat: TdApi.Chat): Boolean {
+        val s = chat.notificationSettings
+        return !s.useDefaultMuteFor && s.muteFor > 0
+    }
 
     // ---- topics (messages.py topic_of, routes/chats.py /topics) ----
 
@@ -228,13 +245,91 @@ object TdlibJson {
             .putOrNull("solution", quiz?.explanation?.text?.takeIf { it.isNotEmpty() })
     }
 
-    fun serviceOf(m: TdApi.Message): String? = if (m.content is TdApi.MessagePinMessage) "pin" else null
+    // A shared contact (messages.py contact_of): {name, phone, user_id}
+    fun contactOf(m: TdApi.Message): JSONObject? {
+        val c = (m.content as? TdApi.MessageContact)?.contact ?: return null
+        val phone = c.phoneNumber.let { if (it.isNotEmpty() && !it.startsWith("+")) "+$it" else it }
+        return JSONObject().put("name", listOf(c.firstName, c.lastName).filter { it.isNotEmpty() }.joinToString(" "))
+            .put("phone", phone).put("user_id", if (c.userId != 0L) c.userId else JSONObject.NULL)
+    }
+
+    // A shared place (messages.py location_of): {lat, lon, title, address, live}
+    fun locationOf(m: TdApi.Message): JSONObject? {
+        val content = m.content
+        val (point, title, address) = when (content) {
+            is TdApi.MessageLocation -> Triple(content.location, "", "")
+            is TdApi.MessageLiveLocation -> Triple(content.location.location, "", "")
+            is TdApi.MessageVenue -> Triple(content.venue.location, content.venue.title, content.venue.address)
+            else -> return null
+        }
+        return JSONObject().put("lat", point.latitude).put("lon", point.longitude).put("title", title)
+            .put("address", address).put("live", content is TdApi.MessageLiveLocation)
+    }
+
+    // A service line's kind (messages.py service_of)
+    fun serviceOf(m: TdApi.Message): String? {
+        val by = (m.senderId as? TdApi.MessageSenderUser)?.userId
+        return when (val c = m.content) {
+            is TdApi.MessagePinMessage -> "pin"
+            is TdApi.MessageChatAddMembers -> if (c.memberUserIds.toList() == listOf(by)) "joined" else "added"
+            is TdApi.MessageChatJoinByLink, is TdApi.MessageChatJoinByRequest -> "joined"
+            is TdApi.MessageChatDeleteMember -> if (c.userId == by) "left" else "removed"
+            is TdApi.MessageBasicGroupChatCreate -> "created"
+            is TdApi.MessageSupergroupChatCreate ->
+                if ((chats[m.chatId]?.type as? TdApi.ChatTypeSupergroup)?.isChannel == true) "channel_created" else "created"
+            is TdApi.MessageChatChangeTitle -> "title"
+            is TdApi.MessageChatChangePhoto -> "photo"
+            is TdApi.MessageChatDeletePhoto -> "photo_removed"
+            is TdApi.MessageChatUpgradeTo, is TdApi.MessageChatUpgradeFrom -> "migrated"
+            is TdApi.MessageForumTopicCreated -> "topic_created"
+            is TdApi.MessageForumTopicEdited -> "topic_edited"
+            is TdApi.MessageScreenshotTaken -> "screenshot"
+            is TdApi.MessageContactRegistered -> "signed_up"
+            is TdApi.MessageVideoChatStarted, is TdApi.MessageVideoChatEnded -> "video_chat"
+            is TdApi.MessageChatSetMessageAutoDeleteTime -> "auto_delete"
+            is TdApi.MessageCustomServiceAction -> "custom"
+            is TdApi.MessageCall -> null
+            else -> if (isService(c)) "other" else null
+        }
+    }
+
+    // A service line's details (messages.py action_of): {by, users, title, duration, text}
+    fun actionOf(m: TdApi.Message): JSONObject? {
+        val kind = serviceOf(m) ?: return null
+        fun name(userId: Long) = users[userId]?.let { it.firstName.ifEmpty { it.lastName } }
+        val by = when (val s = m.senderId) {
+            is TdApi.MessageSenderUser -> name(s.userId)
+            is TdApi.MessageSenderChat -> chats[s.chatId]?.title
+            else -> null
+        }
+        val c = m.content
+        val people = when {
+            kind != "added" && kind != "removed" -> emptyList()
+            c is TdApi.MessageChatAddMembers -> c.memberUserIds.toList()
+            c is TdApi.MessageChatDeleteMember -> listOf(c.userId)
+            else -> emptyList()
+        }
+        val title = when (c) {
+            is TdApi.MessageBasicGroupChatCreate -> c.title
+            is TdApi.MessageSupergroupChatCreate -> c.title
+            is TdApi.MessageChatChangeTitle -> c.title
+            is TdApi.MessageForumTopicCreated -> c.name
+            is TdApi.MessageForumTopicEdited -> c.name
+            else -> ""
+        }
+        return JSONObject().put("by", by ?: JSONObject.NULL)
+            .put("users", JSONArray(people.mapNotNull(::name)))
+            .put("title", title.ifEmpty { null } ?: JSONObject.NULL)
+            .put("duration", (c as? TdApi.MessageVideoChatEnded)?.duration ?: JSONObject.NULL)
+            .put("text", (c as? TdApi.MessageCustomServiceAction)?.text ?: JSONObject.NULL)
+    }
 
     // Is this a service line (joined, pinned, ...) rather than something someone wrote?
     private fun isService(content: TdApi.MessageContent) = when (content) {
         is TdApi.MessageText, is TdApi.MessagePhoto, is TdApi.MessageVideo, is TdApi.MessageDocument,
         is TdApi.MessageAudio, is TdApi.MessageAnimation, is TdApi.MessageVoiceNote, is TdApi.MessageVideoNote,
-        is TdApi.MessageSticker, is TdApi.MessagePoll, is TdApi.MessageCall -> false
+        is TdApi.MessageSticker, is TdApi.MessagePoll, is TdApi.MessageCall, is TdApi.MessageContact,
+        is TdApi.MessageLocation, is TdApi.MessageLiveLocation, is TdApi.MessageVenue -> false
         else -> true
     }
 
@@ -273,6 +368,26 @@ object TdlibJson {
         return list
     }
 
+    // What can be opened in the text (messages.py links_of): url (a hidden link's own address), mention
+    // (the username without @), user (a mention of someone without a username: their id), email
+    fun linksOf(m: TdApi.Message): JSONArray {
+        val list = JSONArray()
+        val text = captionOf(m.content)
+        entitiesOf(m.content).forEach { e ->
+            val shown = if (e.offset >= 0 && e.offset + e.length <= text.length) text.substring(e.offset, e.offset + e.length) else ""
+            val (kind, value) = when (val t = e.type) {
+                is TdApi.TextEntityTypeUrl -> "url" to shown
+                is TdApi.TextEntityTypeTextUrl -> "url" to t.url
+                is TdApi.TextEntityTypeMention -> "mention" to shown.removePrefix("@")
+                is TdApi.TextEntityTypeMentionName -> "user" to t.userId.toString()
+                is TdApi.TextEntityTypeEmailAddress -> "email" to shown
+                else -> return@forEach
+            }
+            list.put(JSONObject().put("offset", e.offset).put("length", e.length).put("kind", kind).put("value", value))
+        }
+        return list
+    }
+
     // Who wrote it, for groups only: a person's first name or a channel's title (messages.py sender_name)
     fun senderName(m: TdApi.Message): String? {
         if (m.isOutgoing || m.isChannelPost) return null
@@ -304,12 +419,16 @@ object TdlibJson {
         .putOrNull("file", fileOf(m))
         .putOrNull("gif", gifOf(m))
         .putOrNull("poll", pollOf(m))
+        .putOrNull("contact", contactOf(m))
+        .putOrNull("location", locationOf(m))
         .put("pinned", m.isPinned)
         .putOrNull("service", serviceOf(m))
+        .putOrNull("action", actionOf(m))
         .putOrNull("read", readOf(m))
         .put("reactions", reactionsOf(m))
         .putOrNull("sticker", stickerOf(m))
         .put("custom_emoji", customEmojiOf(m))
+        .put("links", linksOf(m))
         .putOrNull("sender", senderName(m))
         .putOrNull("sender_id", senderIdOf(m))
 
@@ -330,6 +449,8 @@ object TdlibJson {
             fileOf(m) != null -> caption to "file"
             content is TdApi.MessageAnimation -> caption to "gif"
             content is TdApi.MessagePoll -> content.poll.question.text to "poll"
+            content is TdApi.MessageContact -> contactOf(m)!!.getString("name") to "contact"
+            locationOf(m) != null -> locationOf(m)!!.getString("title") to "location"
             content is TdApi.MessagePinMessage -> "" to "pin"
             isService(content) -> "" to "event"
             else -> caption to if (caption.isNotEmpty()) "text" else "media"
@@ -343,5 +464,7 @@ object TdlibJson {
             .putOrNull("call", callOf(m))
             .putOrNull("voice", voiceOf(m))
             .putOrNull("file", fileOf(m))
+            .putOrNull("service", serviceOf(m))
+            .putOrNull("action", actionOf(m))
     }
 }

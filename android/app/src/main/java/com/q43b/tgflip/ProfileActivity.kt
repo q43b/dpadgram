@@ -100,10 +100,15 @@ class ProfileActivity : AppCompatActivity() {
         if (p != null) {
             // "Online" / "Last seen 14:05" (2.0)
             Presence.statusText(this, p.status)?.let { row(it.replaceFirstChar(Char::uppercase)) }
+            // What they wrote about themselves (2.0); OK opens a link in it
+            p.bio?.let { bio -> row(getString(R.string.profile_bio, bio)) { photos.api?.let { Links.openIn(this, it, bio) } } }
             row(getString(R.string.profile_username, p.username?.let { "@$it" } ?: getString(R.string.profile_no_username)))
             row(getString(R.string.profile_phone, p.phone ?: getString(R.string.profile_hidden)))
             // Direct accounts can call people (not bots)
             if (!p.bot && Calling.available(this)) row(getString(R.string.profile_call)) { Calling.call(this, userId) }
+            row(getString(if (p.blocked) R.string.profile_unblock else R.string.profile_block)) {
+                photos.api?.let { api -> Membership.askBlock(this, api, userId, p.name, p.blocked) { load() } }
+            }
         }
         if (canMessage) row(getString(R.string.profile_send_message)) {
             ChatActivity.start(this, Chat(userId, p?.name?.ifEmpty { null } ?: name, unread = 0, forum = false))

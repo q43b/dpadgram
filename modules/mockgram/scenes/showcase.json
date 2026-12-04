@@ -3,7 +3,7 @@
   "me": {"id": 1000, "first_name": "Alex", "last_name": "Demo", "username": "alex_demo", "phone": "10000000000", "color": 5},
 
   "people": [
-    {"id": 1001, "first_name": "Mia", "last_name": "Chen", "username": "mia_chen", "phone": "10000000001", "color": 0},
+    {"id": 1001, "first_name": "Mia", "last_name": "Chen", "username": "mia_chen", "phone": "10000000001", "color": 0, "bio": "Design student. Coffee, sketchbooks and tiny pixels."},
     {"id": 1002, "first_name": "Leo", "last_name": "Park", "username": "leo_park", "phone": "10000000002", "color": 3},
     {"id": 1003, "first_name": "Sam", "last_name": "Rivera", "username": "sam_r", "phone": "10000000003", "color": 2},
     {"id": 1004, "first_name": "Dana", "last_name": "Wu", "username": "dana_wu", "color": 6},
@@ -56,8 +56,10 @@
       {"from": 1001, "ago": "3m", "text": "Also, can you bring the notes from yesterday?"}
     ]},
 
-    {"kind": "group", "id": 2001, "title": "Study group", "members": [1001, 1002, 1003, 1004], "owner": 1002, "admins": [1001],
+    {"kind": "group", "id": 2001, "title": "Study group", "about": "Databases course, spring term. Lab reports go in the shared folder.", "members": [1001, 1002, 1003, 1004], "owner": 1002, "admins": [1001],
      "unread": 3, "messages": [
+      {"from": 1002, "ago": "6h", "media": {"type": "added", "users": [1003]}},
+      {"from": 1004, "ago": "5h30m", "media": {"type": "joined"}},
       {"from": 1002, "ago": "5h", "text": "Reminder: the lab report is due on Friday", "key": "due", "pinned": true},
       {"from": 1002, "ago": "4h58m", "reply": "due", "media": {"type": "pin"}},
       {"from": 1004, "ago": "4h50m", "text": "Thanks! I'll start tonight", "reactions": [{"emoji": "👍", "count": 3, "mine": true}]},
@@ -67,10 +69,11 @@
       {"from": 1003, "ago": "2h", "text": "And the final one", "media": {"type": "file", "name": "Databases course - lab report - final version (really final) v7.docx", "size": 2300000}},
       {"from": 1003, "ago": "2h", "text": "Anyone up for the library tomorrow?", "key": "library"},
       {"from": 1002, "ago": "1h40m", "text": "I am. 10 o'clock?", "reply": "library"},
+      {"from": 1002, "ago": "1h38m", "media": {"type": "location", "lat": 59.9343, "lon": 30.3351, "title": "City Library", "address": "12 Garden Street"}},
       {"from": "me", "ago": "1h30m", "text": "Works for me", "reply": "library", "reactions": [{"custom": "party", "count": 1}]},
       {"from": 1003, "ago": "40m", "text": "See you there [[ce:cool]]"},
       {"from": 1002, "ago": "25m", "text": "Bring coffee, it will be a long day"},
-      {"from": 1004, "ago": "24m", "text": "I can do that"},
+      {"from": 1004, "ago": "24m", "text": "I can do that, @mia_chen has the notes"},
       {"from": 1001, "ago": "22m", "text": "Same!"},
       {"from": 1002, "ago": "20m", "key": "days", "media": {"type": "poll", "question": "Which days work for the next session?", "answers": ["Monday", "Wednesday", "Friday"], "votes": [2, 1, 0], "anonymous": false, "multiple": true}}
     ]},
@@ -101,8 +104,8 @@
       {"from": 1005, "ago": "1h", "text": "Супер, скину скриншот попозже"}
     ]},
 
-    {"kind": "channel", "id": 2003, "title": "Daily Pixel", "participants": 5400, "unread": 1, "messages": [
-      {"ago": "3d", "text": "Welcome to Daily Pixel: one small picture, every day."},
+    {"kind": "channel", "id": 2003, "title": "Daily Pixel", "about": "One small picture every day. Archive: https://example.com/pixel", "participants": 5400, "unread": 1, "muted": true, "messages": [
+      {"ago": "3d", "text": "Welcome to Daily Pixel: one small picture, every day. Archive: https://example.com/pixel"},
       {"ago": "1d", "text": "Today: a quiet evening", "media": {"type": "photo", "picture": "sunset", "w": 1280, "h": 960}, "reactions": [{"emoji": "❤", "count": 214}, {"emoji": "🔥", "count": 87}]},
       {"ago": "2h10m", "text": "Today: morning in the mountains", "media": {"type": "photo", "picture": "mountains", "w": 1280, "h": 960}, "reactions": [{"emoji": "❤", "count": 96}, {"emoji": "😮", "count": 12}]}
       ,{"ago": "1h", "media": {"type": "poll", "question": "Which colour is #6495ED?", "answers": ["Cornflower blue", "Tomato", "Olive"], "votes": [120, 40, 15], "quiz": true, "correct": 0, "solution": "#6495ED is cornflower blue."}}
@@ -113,7 +116,10 @@
       {"from": 1007, "ago": "1d", "text": "Great, mom is cooking"},
       {"from": 1007, "ago": "3h30m", "media": {"type": "voice", "duration": 27}},
       {"from": 1007, "ago": "3h", "media": {"type": "call", "video": false, "reason": "missed"}},
-      {"from": 1007, "ago": "2h", "text": "Grandma's recipe", "media": {"type": "file", "name": "Pierogi recipe.pdf", "size": 340000}}
+      {"from": 1007, "ago": "2h", "text": "Grandma's recipe", "media": {"type": "file", "name": "Pierogi recipe.pdf", "size": 340000}},
+      {"from": 1007, "ago": "1h50m", "text": "Call your aunt, she has the jar for you"},
+      {"from": 1007, "ago": "1h49m", "media": {"type": "contact", "name": "Aunt Olga", "phone": "+15550123456"}},
+      {"from": 1007, "ago": "1h45m", "media": {"type": "contact", "name": "Leo Park", "phone": "+10000000002", "user_id": 1002}}
     ]},
 
     {"kind": "private", "person": 1003, "messages": [

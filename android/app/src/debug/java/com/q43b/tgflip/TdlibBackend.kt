@@ -22,8 +22,15 @@ class TdlibBackend : Backend {
 
     private fun notYet(what: String): Nothing = throw IOException("Direct mode can't $what yet")
 
+    // A person I never wrote to has no chat in TDLib yet (opened from contacts, a profile or a mention):
+    // their private chat is made then, as Telegram's apps do (a person's chat id is their user id)
     private fun chat(chatId: Long): TdApi.Chat =
-        TdlibJson.chats[chatId] ?: (call(TdApi.GetChat(chatId)) as TdApi.Chat).also { TdlibJson.chats[chatId] = it }
+        TdlibJson.chats[chatId] ?: try {
+            call(TdApi.GetChat(chatId)) as TdApi.Chat
+        } catch (e: TdlibException) {
+            if (chatId <= 0) throw e
+            call(TdApi.CreatePrivateChat(chatId, false)) as TdApi.Chat
+        }.also { TdlibJson.chats[chatId] = it }
 
     private fun user(userId: Long): TdApi.User? =
         TdlibJson.users[userId] ?: runCatching { call(TdApi.GetUser(userId)) as TdApi.User }.getOrNull()
@@ -76,17 +83,18 @@ class TdlibBackend : Backend {
     // ---- chats and topics (routes/chats.py) ----
 
     // TDLib keeps the chat list in order itself; it loads more from Telegram when asked to
-    override fun getChats(limit: Int): List<Chat> {
-        var ids = (call(TdApi.GetChats(TdApi.ChatListMain(), limit)) as TdApi.Chats).chatIds
+    override fun getChats(limit: Int, archived: Boolean): List<Chat> {
+        val list: TdApi.ChatList = if (archived) TdApi.ChatListArchive() else TdApi.ChatListMain()
+        var ids = (call(TdApi.GetChats(list, limit)) as TdApi.Chats).chatIds
         var tries = 0
         while (ids.size < limit && tries++ < 5) {
             try {
-                call(TdApi.LoadChats(TdApi.ChatListMain(), limit))
+                call(TdApi.LoadChats(list, limit))
             } catch (e: TdlibException) {
                 if (e.code == 404) break  // all chats are loaded
                 throw e
             }
-            ids = (call(TdApi.GetChats(TdApi.ChatListMain(), limit)) as TdApi.Chats).chatIds
+            ids = (call(TdApi.GetChats(list, limit)) as TdApi.Chats).chatIds
         }
         return ids.map { Chat.fromJson(chatJson(chat(it))) }
     }
@@ -229,6 +237,31 @@ class TdlibBackend : Backend {
     }
 
     // I'm typing or recording a voice message, or stopped (routes/chats.py /typing)
+    override fun setArchived(chatId: Long, archived: Boolean) {
+        chat(chatId)
+        call(TdApi.AddChatToList(chatId, if (archived) TdApi.ChatListArchive() else TdApi.ChatListMain()))
+    }
+
+    override fun getDraft(chatId: Long, topicId: Long?): String? {
+        val topic = topicOf(topicId) as? TdApi.MessageTopicForum
+            ?: return TdlibJson.draftText((call(TdApi.GetChat(chatId)) as TdApi.Chat).draftMessage)
+        val found = call(TdApi.GetForumTopic(chatId, topic.forumTopicId)) as TdApi.ForumTopic
+        return TdlibJson.draftText(found.draftMessage)
+    }
+
+    override fun saveDraft(chatId: Long, topicId: Long?, text: String) {
+        val draft = if (text.isEmpty()) null else TdApi.DraftMessage(null, 0,
+            TdApi.DraftMessageContentText(TdApi.FormattedText(text, emptyArray()), null), 0, null)
+        call(TdApi.SetChatDraftMessage(chatId, topicOf(topicId), draft))
+    }
+
+    override fun muteChat(chatId: Long, seconds: Int) {
+        val settings = chat(chatId).notificationSettings
+        settings.useDefaultMuteFor = false
+        settings.muteFor = if (seconds < 0) Int.MAX_VALUE else seconds
+        call(TdApi.SetChatNotificationSettings(chatId, settings))
+    }
+
     override fun sendTyping(chatId: Long, topicId: Long?, action: String) {
         val chatAction = when (action) {
             "voice" -> TdApi.ChatActionRecordingVoiceNote()
@@ -256,6 +289,76 @@ class TdlibBackend : Backend {
             if (c.positions.isEmpty() && !TdlibJson.isPrivate(c)) json.put("public", true)
             Chat.fromJson(json)
         }
+    }
+
+    override fun joinChat(chatId: Long) {
+        chat(chatId)
+        if (call(TdApi.JoinChat(chatId)) is TdApi.ChatJoinResultDeclined) throw IOException("Declined")
+    }
+
+    private fun inviteLink(hash: String) = "https://t.me/+$hash"
+
+    override fun checkInvite(hash: String): Invite? {
+        val info = try {
+            call(TdApi.CheckChatInviteLink(inviteLink(hash))) as TdApi.ChatInviteLinkInfo
+        } catch (e: TdlibException) {
+            return null  // INVITE_HASH_EXPIRED, INVITE_HASH_INVALID
+        }
+        val chat = info.chatId.takeIf { it != 0L }?.let { id ->
+            val c = chat(id)
+            val json = chatJson(c)
+            if (c.positions.isEmpty()) json.put("public", true)
+            Chat.fromJson(json)
+        }
+        return Invite(chat, info.title, info.memberCount, info.type is TdApi.InviteLinkChatTypeChannel, info.createsJoinRequest)
+    }
+
+    override fun joinInvite(hash: String): Chat? {
+        // TDLib answers with how it went: joined (the chat's id), or asked (an admin or the group's bot decides)
+        val result = try {
+            call(TdApi.JoinChatByInviteLink(inviteLink(hash)))
+        } catch (e: TdlibException) {
+            if (e.message?.contains("INVITE_REQUEST_SENT") == true) return null
+            throw e
+        }
+        return when (result) {
+            is TdApi.ChatJoinResultSuccess -> {
+                TdlibJson.chats.remove(result.chatId)  // its positions changed: read it fresh
+                Chat.fromJson(chatJson(chat(result.chatId)))
+            }
+            is TdApi.ChatJoinResultDeclined -> throw IOException("Declined")
+            else -> null  // request sent, or the group's bot will decide
+        }
+    }
+
+    override fun leaveChat(chatId: Long) {
+        chat(chatId)
+        call(TdApi.LeaveChat(chatId))
+        runCatching { call(TdApi.DeleteChatHistory(chatId, true, false)) }  // off the chat list, as Telegram's apps do
+    }
+
+    override fun setBlocked(userId: Long, blocked: Boolean) {
+        call(TdApi.SetMessageSenderBlockList(TdApi.MessageSenderUser(userId), if (blocked) TdApi.BlockListMain() else null))
+    }
+
+    override fun getContacts(): List<Chat> {
+        val ids = (call(TdApi.GetContacts()) as TdApi.Users).userIds
+        return ids.toList().mapNotNull { id ->
+            val c = runCatching { call(TdApi.CreatePrivateChat(id, true)) as TdApi.Chat }.getOrNull() ?: return@mapNotNull null
+            TdlibJson.chats.putIfAbsent(c.id, c)
+            Chat.fromJson(TdlibJson.chatJson(c))
+        }.sortedBy { it.name.lowercase() }
+    }
+
+    override fun resolveUsername(username: String): Resolved? {
+        val c = try {
+            call(TdApi.SearchPublicChat(username.removePrefix("@"))) as TdApi.Chat
+        } catch (e: TdlibException) {
+            return null  // USERNAME_NOT_OCCUPIED, USERNAME_INVALID
+        }
+        val json = chatJson(c)
+        if (c.positions.isEmpty() && !TdlibJson.isPrivate(c)) json.put("public", true)
+        return Resolved(Chat.fromJson(json), TdlibJson.isPrivate(c))
     }
 
     // Newest first; in one chat or topic (General: the messages of no other topic), else in all chats
@@ -318,7 +421,12 @@ class TdlibBackend : Backend {
 
     override fun getProfile(userId: Long): Profile {
         val u = user(userId) ?: throw IOException("Not found")
-        return Profile.fromJson(TdlibJson.profileJson(u))
+        val json = TdlibJson.profileJson(u)
+        runCatching { call(TdApi.GetUserFullInfo(userId)) as TdApi.UserFullInfo }.getOrNull()?.let { full ->
+            json.put("blocked", full.blockList != null)
+            full.bio?.text?.takeIf { it.isNotEmpty() }?.let { json.put("bio", it) }
+        }
+        return Profile.fromJson(json)
     }
 
     // A group's or channel's info and members (routes/chats.py /group); channels hide their members
@@ -329,6 +437,8 @@ class TdlibBackend : Backend {
             is TdApi.ChatTypeSupergroup -> {
                 val info = call(TdApi.GetSupergroupFullInfo(type.supergroupId)) as TdApi.SupergroupFullInfo
                 json.put("channel", type.isChannel).put("total", info.memberCount)
+                    .put("description", info.description.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+                    .put("username", TdlibJson.supergroups[type.supergroupId]?.usernames?.activeUsernames?.firstOrNull() ?: JSONObject.NULL)
                 if (type.isChannel || !info.canGetMembers) {
                     json.put("members", JSONObject.NULL).put("partial", false)
                 } else {
@@ -343,6 +453,7 @@ class TdlibBackend : Backend {
                 val info = call(TdApi.GetBasicGroupFullInfo(type.basicGroupId)) as TdApi.BasicGroupFullInfo
                 val list = info.members.mapNotNull(TdlibJson::memberJson)
                 json.put("channel", false).put("total", list.size)
+                    .put("description", info.description.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
                     .put("members", JSONArray(list.take(members))).put("partial", false)
             }
             else -> throw IOException("Not a group")

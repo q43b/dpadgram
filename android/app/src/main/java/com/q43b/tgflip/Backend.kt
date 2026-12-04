@@ -22,7 +22,8 @@ interface Backend {
     // A video (also round) or a file sent as a document, fetched whole
     fun download(kind: Download.Kind, chatId: Long, messageId: Long): Download
 
-    fun getChats(limit: Int = 20): List<Chat>
+    // archived (2.0): Telegram's archive instead of the main list
+    fun getChats(limit: Int = 20, archived: Boolean = false): List<Chat>
     fun getChatsByIds(ids: Collection<Long>): List<Chat>
     fun getTopics(chatId: Long, limit: Int = 50): List<Topic>
     fun getMessages(chatId: Long, topicId: Long?, limit: Int = 20): List<Message>
@@ -70,12 +71,37 @@ interface Backend {
     // only for chats it's told are open, as Telegram's own apps do; the server needs nothing.
     fun chatShown(chatId: Long, shown: Boolean) {}
 
+    // Into Telegram's archive or back to the main list (2.0)
+    fun setArchived(chatId: Long, archived: Boolean)
+
+    // Drafts (2.0): what I left unsent in a chat or topic, kept by Telegram for all my devices; empty
+    // text clears it (sending a message clears it too, on Telegram's side)
+    fun getDraft(chatId: Long, topicId: Long?): String?
+    fun saveDraft(chatId: Long, topicId: Long?, text: String)
+
+    // Mute a chat (2.0): seconds 0 = unmute, MUTE_FOREVER = forever, else for that long
+    fun muteChat(chatId: Long, seconds: Int)
+
     // Tell the chat I'm "typing", recording a "voice" message, or stopped ("cancel") (2.0)
     fun sendTyping(chatId: Long, topicId: Long?, action: String)
 
     // Search (2.0): chats whose name matches (mine first, then public ones and people), and messages
     // containing the words, in all chats or in one chat (or topic), newest first
     fun searchChats(query: String, limit: Int = 20): List<Chat>
+
+    // Joining and leaving (2.0): a public group or channel; an invite link's hash (null = the link doesn't
+    // work); joining by it (null = an admin has to let me in first); leaving; blocking a person
+    fun joinChat(chatId: Long)
+    fun checkInvite(hash: String): Invite?
+    fun joinInvite(hash: String): Chat?
+    fun leaveChat(chatId: Long)
+    fun setBlocked(userId: Long, blocked: Boolean)
+
+    // My contacts by name (2.0, for starting a chat)
+    fun getContacts(): List<Chat>
+
+    // Links and mentions (2.0): who has this @username; null = nobody
+    fun resolveUsername(username: String): Resolved?
     fun searchMessages(query: String, chatId: Long? = null, topicId: Long? = null, limit: Int = 30): List<SearchHit>
 }
 
@@ -100,3 +126,6 @@ interface Download {
 
 // Over the size limit (the server's, or the phone's)
 class TooBigException : IOException("Too big")
+
+// Backend.muteChat: muted until unmuted
+const val MUTE_FOREVER = -1

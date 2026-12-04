@@ -42,6 +42,7 @@ class Person:
         self.first = data.get("first_name", "")
         self.last = data.get("last_name", "")
         self.username = data.get("username")
+        self.bio = data.get("bio", "")  # since 1.4.0
         self.phone = data.get("phone")
         self.bot = bool(data.get("bot", False))
         self.color = int(data.get("color", self.id))
@@ -71,7 +72,7 @@ class Message:
         self.topic_id = None
         self.creates = None  # a topic, for the service message that creates it
         self.where = where
-        if self.media is not None and self.media.get("type") not in ("photo", "sticker", "voice", "video", "round", "call", "file", "gif", "poll", "pin"):
+        if self.media is not None and self.media.get("type") not in ("photo", "sticker", "voice", "video", "round", "call", "file", "gif", "poll", "pin", "contact", "location", "joined", "added"):
             raise SceneError(f"{where}: unknown media type {self.media.get('type')!r}")
         self._tokens()
 
@@ -120,6 +121,9 @@ class Chat:
         self.title = data.get("title", "")
         self.unread = int(data.get("unread", 0))
         self.pinned = bool(data.get("pinned", False))
+        self.muted = bool(data.get("muted", False))
+        self.archived = bool(data.get("archived", False))
+        self.about = data.get("about", "")  # a group's or channel's description (since 1.4.0)  # in the archive (since 1.4.0)  # muted forever (since 1.4.0)
         # In a private chat: this long after I send something, the other person reads it
         self.reads_after = data.get("reads_after")
         self.color = int(data.get("color", 0))

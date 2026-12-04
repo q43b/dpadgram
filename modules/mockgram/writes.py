@@ -16,6 +16,7 @@ from telethon.tl.types import messages as m_types
 
 from . import assets
 from .scene import GENERAL
+from .tl import found_links
 
 EDIT_LIMIT = datetime.timedelta(days=2)  # as Telegram's edit_time_limit (help_GetConfig says the same)
 MAX_FAVED = 5  # Telegram's limit without Premium
@@ -58,7 +59,8 @@ class Writes:
         message = types.Message(
             id=self.next_message_id(peer_id), peer_id=self.peer_of(chat), date=self.now(), message=text or "", out=True,
             from_id=types.PeerUser(self.me.id) if in_group else None, reply_to=self._reply_header(chat, peer_id, reply_to),
-            media=media, entities=entities or None, fwd_from=fwd_from)
+            media=media, entities=(list(entities or []) + ([] if fwd_from else found_links(text))) or None,
+            fwd_from=fwd_from)
         self.messages[peer_id].append(message)
         return message
 
@@ -150,7 +152,7 @@ class Writes:
         if text == message.message:
             raise errors.MessageNotModifiedError(request)
         message.message = text
-        message.entities = request.entities or None
+        message.entities = (list(request.entities or []) + found_links(text)) or None
         message.edit_date = self.now()
         users, chats = self._entities_of([peer_id], [message])
         edited = types.UpdateEditChannelMessage if self._channel_like(peer_id) else types.UpdateEditMessage

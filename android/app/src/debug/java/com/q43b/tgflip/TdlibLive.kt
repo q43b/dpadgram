@@ -30,6 +30,7 @@ object TdlibLive {
     // A forum's unread (the sum of its topics', TdlibBackend) with when it was counted; forgotten
     // when something happens in it
     val forumUnread = ConcurrentHashMap<Long, Pair<Long, Int>>()
+    private val topicDrafts = ConcurrentHashMap<String, String>()  // "chat:topic" -> its draft, to tell changes
     private val topicRead = ConcurrentHashMap<String, Long>()  // "chat:topic" -> last read incoming message
 
     fun clear() {
@@ -78,14 +79,25 @@ object TdlibLive {
                 unread[update.chat.id] = update.chat.unreadCount
             }
             is TdApi.UpdateChatTitle -> chats[update.chatId]?.title = update.title
+            // Muted or unmuted here or elsewhere: the chat list refetches (server: on_notify_settings)
+            is TdApi.UpdateChatNotificationSettings -> chats[update.chatId]?.let { chat ->
+                chat.notificationSettings = update.notificationSettings
+                broadcast(JSONObject().put("type", "muted").put("chat_id", update.chatId).put("muted", TdlibJson.isMuted(chat)))
+            }
             is TdApi.UpdateChatPhoto -> chats[update.chatId]?.photo = update.photo
             is TdApi.UpdateChatLastMessage -> chats[update.chatId]?.let {
                 it.lastMessage = update.lastMessage
                 it.positions = update.positions
             }
             is TdApi.UpdateChatPosition -> chats[update.chatId]?.let { chat ->
+                val wasArchived = TdlibJson.isArchived(chat)
                 chat.positions = chat.positions.filter { it.list.constructor != update.position.list.constructor }
                     .let { if (update.position.order != 0L) it + update.position else it }.toTypedArray()
+                // Into or out of the archive (live.py on_folder_peers)
+                val archived = TdlibJson.isArchived(chat)
+                if (archived != wasArchived) {
+                    broadcast(JSONObject().put("type", "archived").put("chat_id", update.chatId).put("archived", archived))
+                }
             }
 
             // ---- live events (live.py) ----
@@ -149,7 +161,19 @@ object TdlibLive {
                 .put("ids", JSONArray(listOf(TdlibJson.appId(update.messageId)))).put("pinned", update.isPinned))
             // A topic read (on this phone or another device): the chat list and the topic list ask again,
             // as after the server's read event. The first time a topic is seen isn't news.
+            // A draft changed (here or on another device): routes/chats.py on_draft
+            is TdApi.UpdateChatDraftMessage -> {
+                chats[update.chatId]?.draftMessage = update.draftMessage
+                broadcast(JSONObject().put("type", "draft").put("chat_id", update.chatId).put("topic_id", JSONObject.NULL)
+                    .put("text", TdlibJson.draftText(update.draftMessage).orEmpty()))
+            }
             is TdApi.UpdateForumTopic -> {
+                val draft = TdlibJson.draftText(update.draftMessage).orEmpty()
+                val topicKey = "${update.chatId}:${update.forumTopicId}"
+                if (topicDrafts.put(topicKey, draft).let { it != null && it != draft } && update.forumTopicId.toLong() != Topic.GENERAL_ID) {
+                    broadcast(JSONObject().put("type", "draft").put("chat_id", update.chatId)
+                        .put("topic_id", update.forumTopicId.toLong()).put("text", draft))
+                }
                 val key = "${update.chatId}:${update.forumTopicId}"
                 val before = topicRead.put(key, update.lastReadInboxMessageId)
                 if (before != null && update.lastReadInboxMessageId > before) {
@@ -179,7 +203,8 @@ object TdlibLive {
             val json = TdlibJson.messageJson(m)
             broadcast(JSONObject().put("type", "edited").put("id", json.get("id")).put("chat_id", chatId)
                 .put("text", json.get("text")).put("edited", json.get("edited"))
-                .put("reactions", json.get("reactions")).put("custom_emoji", json.get("custom_emoji")))
+                .put("reactions", json.get("reactions")).put("custom_emoji", json.get("custom_emoji"))
+                .put("links", json.get("links")))
         }
     }
 }

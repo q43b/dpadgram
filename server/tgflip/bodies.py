@@ -59,3 +59,32 @@ class TypingBody(BaseModel):
     chat_id: int
     topic_id: Optional[int] = None
     action: str = "typing"  # typing, voice, cancel
+
+
+class MuteBody(BaseModel):
+    chat_id: int
+    seconds: int  # 0 = unmute, -1 = forever
+
+
+class DraftBody(BaseModel):
+    chat_id: int
+    topic_id: Optional[int] = None
+    text: str = ""  # empty = no draft
+
+
+class ArchiveBody(BaseModel):
+    chat_id: int
+    archived: bool = True  # False = back to the main list
+
+
+class ChatBody(BaseModel):
+    chat_id: int
+
+
+class InviteBody(BaseModel):
+    hash: str  # what follows t.me/+ or t.me/joinchat/
+
+
+class BlockBody(BaseModel):
+    user_id: int
+    blocked: bool = True  # False = unblock

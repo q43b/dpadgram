@@ -1,5 +1,7 @@
 """Search (2.0): chats by name, and messages in all chats or in one chat (or topic)."""
 from typing import Optional
+
+from fastapi import HTTPException
 from telethon import errors, functions, types, utils
 
 from tgflip.account import client
@@ -19,7 +21,37 @@ def found_chat_json(entity):
     is_person = isinstance(entity, types.User)
     return {"id": utils.get_peer_id(entity), "name": utils.get_display_name(entity), "unread": 0,
             "forum": bool(getattr(entity, "forum", False)), "last": None, "photo": photo_id_of(entity),
-            "public": not is_person and bool(getattr(entity, "left", True))}
+            "public": not is_person and bool(getattr(entity, "left", True)), "muted": False, "draft": None, "archived": False}
+
+
+# @username (2.0, links and mentions in messages): the person, group or channel, as found_chat_json plus
+# user (a person: the app opens their profile) and, for a chat of mine, its unread; 404 when nobody has it
+@api.get("/resolve/{username}")
+@recovering
+async def resolve_username(username: str):
+    username = username.strip().lstrip("@")
+    try:
+        entity = await client.get_entity(username)
+    except (ValueError, errors.UsernameInvalidError, errors.UsernameNotOccupiedError):
+        raise HTTPException(404, "No one has this username")
+    except errors.RPCError as e:
+        bad_request(e)
+    found = found_chat_json(entity)
+    found["user"] = isinstance(entity, types.User)
+    return found
+
+
+# My contacts (2.0, for starting a chat), by name; each as found_chat_json (a person's id is their chat's id)
+@api.get("/contacts")
+@recovering
+async def get_contacts():
+    try:
+        r = await client(functions.contacts.GetContactsRequest(hash=0))
+    except errors.RPCError as e:
+        bad_request(e)
+    people = [u for u in getattr(r, "users", []) if isinstance(u, types.User) and not u.is_self and not u.deleted]
+    people.sort(key=lambda u: utils.get_display_name(u).lower())
+    return [found_chat_json(u) for u in people]
 
 
 # My chats and contacts whose name matches first (as in /chats, newest activity first), then public

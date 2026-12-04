@@ -5,6 +5,7 @@ fills them with neutral values from the class's own type hints, so the backend o
 matters. A field whose type is another object needs an entry in OBJECT_DEFAULTS: a clear error
 names the missing one, so adding it is a one-liner.
 """
+import re
 import datetime
 import inspect
 import typing
@@ -20,6 +21,7 @@ OBJECT_DEFAULTS = {
     "TypeChatAdminRights": lambda: types.ChatAdminRights(),
     "TypeDocument": lambda: types.DocumentEmpty(id=0),
     "TypeChatReactions": lambda: types.ChatReactionsAll(),
+    "TypePeerSettings": lambda: types.PeerSettings(),
     "TypeUpdatesState": lambda: types.updates.State(pts=1, qts=0, date=NOW, seq=1, unread_count=0),
 }
 
@@ -66,3 +68,21 @@ def blank(cls, **given):
 def utf16_length(text):
     """Telegram counts text in UTF-16 units (an emoji above U+FFFF is two)."""
     return len(text.encode("utf-16-le")) // 2
+
+
+LINK = re.compile(r"(https?://[^\s]+|(?:t\.me|telegram\.me)/[^\s]+|@[A-Za-z][A-Za-z0-9_]{3,31})")
+
+
+def _utf16(text):
+    return len(text.encode("utf-16-le")) // 2
+
+
+def found_links(text):
+    """The links and @mentions Telegram would find in a text (since 1.4.0), as its entities."""
+    entities = []
+    for match in LINK.finditer(text or ""):
+        shown = match.group(0).rstrip(".,!?)")
+        offset, length = _utf16(text[:match.start()]), _utf16(shown)
+        cls = types.MessageEntityMention if shown.startswith("@") else types.MessageEntityUrl
+        entities.append(cls(offset=offset, length=length))
+    return entities

@@ -93,7 +93,10 @@ class GroupInfoActivity : AppCompatActivity() {
         }
     }
 
-    private fun memberAt(position: Int): Member? = group?.members?.getOrNull(position)
+    // The rows above the members (2.0): the group's @name and its description
+    private var infoRows = 0
+
+    private fun memberAt(position: Int): Member? = group?.members?.getOrNull(position - infoRows)
 
     // A full page that is still short of the total: there are more to load
     private fun hasMore(g: Group): Boolean {
@@ -115,6 +118,9 @@ class GroupInfoActivity : AppCompatActivity() {
             else -> count.orEmpty()
         }
         adapter.clear()
+        infoRows = 0
+        g.username?.let { adapter.add(getString(R.string.group_link, it)); infoRows++ }
+        g.description?.let { adapter.add(getString(R.string.group_about, it)); infoRows++ }
         adapter.addAll(g.members.orEmpty().map(::memberRow))
         if (hasMore(g)) adapter.add(getString(R.string.group_more_members))
     }
@@ -138,6 +144,12 @@ class GroupInfoActivity : AppCompatActivity() {
     }
 
     private fun onRowChosen(position: Int) {
+        if (position < infoRows) {
+            // The description: open a link in it
+            val about = group?.description ?: return
+            if (position == infoRows - 1) photos.api?.let { Links.openIn(this, it, about) }
+            return
+        }
         val member = memberAt(position)
         if (member != null) {
             ProfileActivity.start(this, member.id, member.name, canMessage = true)

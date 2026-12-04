@@ -16,13 +16,14 @@ from telethon.tl.types import messages as m_types
 from . import assets
 from .scene import GENERAL
 from .script import Script
-from .tl import NOW, blank
+from .tl import NOW, blank, found_links
 from .writes import Writes
 
 DC = 2  # the made-up data center; the fake client's session uses it too, so downloads stay local
 PHOTO_SIZES = {"s": 100, "m": 320, "x": 800, "y": 1280}  # Telegram's size letters -> longest side
 ID_PHOTOS = 6000  # ids of generated files start here (profile photos, then photos)
 ID_DOCUMENTS = 7000
+
 
 
 class Backend(Writes, Script):
@@ -35,6 +36,11 @@ class Backend(Writes, Script):
         self.unknown = set()
         self._next_id = 100000
         self.files = {}  # document id -> bytes
+        self.left = set()  # peer ids of groups and channels I left (since 1.4.0)
+        self.blocked = set()  # user ids I blocked (since 1.4.0)
+        self.folders = {}  # peer id -> archived, once moved (since 1.4.0)
+        self.drafts = {}  # (peer id, topic id or None) -> text (since 1.4.0)
+        self.mute_until = {}  # peer id -> Unix time; a scene's muted chats are muted forever
         self.thumb_images = {}  # document id -> its thumbnail's JPEG, where it isn't drawn from the file (GIFs)
         self.polls = {}  # (peer id, message id) -> {"votes", "chosen", "correct", "solution", "media"}
         self.photos = {}  # photo id -> (picture name, w, h)
@@ -254,6 +260,16 @@ class Backend(Writes, Script):
             return types.MessageMediaDocument(document=document)
         if kind == "poll":
             return self._poll_media(spec)
+        if kind == "contact":  # a shared contact: user_id when the person is on Telegram
+            first, _, last = spec["name"].partition(" ")
+            return types.MessageMediaContact(phone_number=spec.get("phone", ""), first_name=first, last_name=last,
+                                             vcard="", user_id=int(spec.get("user_id", 0)))
+        if kind == "location":  # a point, or a venue when it has a title
+            geo = types.GeoPoint(long=float(spec["lon"]), lat=float(spec["lat"]), access_hash=0)
+            if spec.get("title"):
+                return types.MessageMediaVenue(geo=geo, title=spec["title"], address=spec.get("address", ""),
+                                               provider="", venue_id="", venue_type="")
+            return types.MessageMediaGeo(geo=geo)
         raise ValueError(f"unknown media {kind}")
 
     # ---- polls -----------------------------------------------------------------------------------
@@ -304,6 +320,12 @@ class Backend(Writes, Script):
             return types.MessageService(
                 id=m.id, peer_id=peer, date=m.date, out=True if m.out else None, from_id=from_id,
                 reply_to=types.MessageReplyHeader(reply_to_msg_id=m.reply_id), action=types.MessageActionPinMessage())
+        if spec.get("type") in ("joined", "added"):  # "X joined the group" (by a link) / "X added Y"
+            from_id = types.PeerUser(self.scene.me.id if m.out else m.sender)
+            action = (types.MessageActionChatJoinedByLink(inviter_id=chat.owner.id if chat.owner else 0)
+                      if spec["type"] == "joined" else types.MessageActionChatAddUser(users=[int(u) for u in spec["users"]]))
+            return types.MessageService(id=m.id, peer_id=peer, date=m.date, out=True if m.out else None,
+                                        from_id=from_id, action=action)
         if spec.get("type") == "call":
             reasons = {"missed": types.PhoneCallDiscardReasonMissed, "busy": types.PhoneCallDiscardReasonBusy,
                        "hangup": types.PhoneCallDiscardReasonHangup, "disconnect": types.PhoneCallDiscardReasonDisconnect}
@@ -314,6 +336,7 @@ class Backend(Writes, Script):
                                                     reason=reason, duration=spec.get("duration")))
         entities = [types.MessageEntityCustomEmoji(offset=offset, length=length, document_id=self.emoji_docs[key].id)
                     for offset, length, key in m.entities]
+        entities += found_links(m.text)
         from_id = None
         if chat.kind in ("group", "supergroup", "forum") and m.sender is not None:
             from_id = types.PeerUser(self.scene.me.id if m.out else m.sender)
@@ -385,7 +408,39 @@ class Backend(Writes, Script):
         return types.Dialog(
             peer=self.peer_of(chat), top_message=top.id, read_inbox_max_id=read, read_outbox_max_id=self.read_outbox[peer_id],
             unread_count=self.unread_count(peer_id), unread_mentions_count=0, unread_reactions_count=0,
-            unread_poll_votes_count=0, notify_settings=types.PeerNotifySettings(), pinned=True if chat.pinned else None)
+            unread_poll_votes_count=0, folder_id=1 if self._archived(peer_id) else None, notify_settings=self._notify_settings(peer_id, chat), draft=self._draft(peer_id, None), pinned=True if chat.pinned else None)
+
+    def _archived(self, peer_id):
+        return self.folders.get(peer_id, self.by_peer[peer_id].archived)
+
+    def folders_EditPeerFolders(self, request):
+        for folder_peer in request.folder_peers:
+            peer_id = self.peer_id_of(folder_peer.peer)
+            if peer_id in self.by_peer:
+                self.folders[peer_id] = folder_peer.folder_id == 1
+        return types.Updates(updates=[], users=[], chats=[], date=NOW, seq=0)
+
+    def _draft(self, peer_id, topic):
+        text = self.drafts.get((peer_id, topic))
+        return types.DraftMessage(message=text, date=self.now()) if text else None
+
+    def messages_SaveDraft(self, request):
+        peer_id = self.peer_id_of(request.peer)
+        topic = getattr(request.reply_to, "top_msg_id", None)
+        self.drafts[(peer_id, topic)] = request.message
+        return True
+
+    def _notify_settings(self, peer_id, chat):
+        until = self.mute_until.get(peer_id, 2**31 - 1 if chat.muted else 0)
+        return types.PeerNotifySettings(mute_until=datetime.datetime.fromtimestamp(until, datetime.timezone.utc))
+
+    # ---- muting (since 1.4.0) ----------------------------------------------------------------------
+    def account_UpdateNotifySettings(self, request):
+        peer = request.peer.peer
+        peer_id = utils.get_peer_id(utils.get_peer(peer))
+        until = request.settings.mute_until
+        self.mute_until[peer_id] = int(until.timestamp()) if isinstance(until, datetime.datetime) else int(until or 0)
+        return True
 
     def _entities_of(self, peer_ids, messages=()):
         """The users and chats Telegram sends along: the chats themselves, who wrote what, me."""
@@ -400,16 +455,21 @@ class Backend(Writes, Script):
             sender = getattr(message, "from_id", None)
             if isinstance(sender, types.PeerUser):
                 user_ids.add(sender.user_id)
+            action = getattr(message, "action", None)  # the people a service line names
+            user_ids.update(u for u in getattr(action, "users", None) or [] if u in self.users)
         return [self.users[i] for i in sorted(user_ids)], list(chats.values())
 
     def _dialog_order(self):
-        return sorted((p for p in self.by_peer if self.messages[p]), key=lambda p: self._top(p).date, reverse=True)
+        return sorted((p for p in self.by_peer if self.messages[p] and p not in self.left), key=lambda p: self._top(p).date, reverse=True)
 
     def messages_GetDialogs(self, request):
         if not self.started:  # the app is looking at its chat list: the scripted events begin
             self.started = True
             self.start_script()
         order = self._dialog_order()
+        if request.folder_id is not None:  # 1 = the archive, 0 = the main list; none = both
+            order = [p for p in order if self._archived(p) == (request.folder_id == 1)]
+        total = len(order)
         if request.offset_date:  # Telethon pages by the date of the last message it got
             order = [p for p in order if self._top(p).date < request.offset_date]
         page = order[:request.limit]
@@ -417,7 +477,7 @@ class Backend(Writes, Script):
         arguments = dict(dialogs=[self._dialog(p) for p in page], messages=[copy.copy(self._top(p)) for p in page], chats=chats, users=users)
         if len(order) <= request.limit:
             return m_types.Dialogs(**arguments)  # the last page
-        return m_types.DialogsSlice(count=len(self._dialog_order()), **arguments)
+        return m_types.DialogsSlice(count=total, **arguments)
 
     def messages_GetPeerDialogs(self, request):
         peers = [utils.get_peer_id(p.peer) if not isinstance(p.peer, types.InputPeerSelf) else self.me.id for p in request.peers]
@@ -535,6 +595,60 @@ class Backend(Writes, Script):
         return types.contacts.Found(my_results=[utils.get_peer(p) for p in peers], results=[], chats=chats,
                                     users=users)
 
+    # ---- joining, leaving, blocking (since 1.4.0) ---------------------------------------------------
+    def _membership(self, peer_id, joined):
+        (self.left.discard if joined else self.left.add)(peer_id)
+        entity = self.entities.get(peer_id)
+        if entity is not None and hasattr(entity, "left"):
+            entity.left = None if joined else True
+        users, chats = self._entities_of([peer_id], [])
+        return types.Updates(updates=[], users=users, chats=chats, date=NOW, seq=0)
+
+    def channels_JoinChannel(self, request):
+        return self._membership(utils.get_peer_id(types.PeerChannel(request.channel.channel_id)), True)
+
+    def channels_LeaveChannel(self, request):
+        return self._membership(utils.get_peer_id(types.PeerChannel(request.channel.channel_id)), False)
+
+    def messages_DeleteChatUser(self, request):
+        return self._membership(utils.get_peer_id(types.PeerChat(request.chat_id)), False)
+
+    def messages_DeleteHistory(self, request):
+        return types.messages.AffectedHistory(pts=1, pts_count=0, offset=0)
+
+    def contacts_Block(self, request):
+        self.blocked.add(self.peer_id_of(request.id))
+        return True
+
+    def contacts_Unblock(self, request):
+        self.blocked.discard(self.peer_id_of(request.id))
+        return True
+
+    def users_GetFullUser(self, request):
+        user_id = self.me.id if isinstance(request.id, types.InputUserSelf) else request.id.user_id
+        person = self.scene.people.get(user_id)
+        full = blank(types.UserFull, id=user_id, blocked=True if user_id in self.blocked else None,
+                     about=(person.bio or None) if person else None)
+        return types.users.UserFull(full_user=full, chats=[], users=[self.users[user_id]] if user_id in self.users else [])
+
+    def contacts_GetContacts(self, request):
+        """My contacts (since 1.4.0): the scene's people with a phone number, bots left out."""
+        people = [u for u in self.users.values() if u.id != self.me.id and not u.bot and u.phone]
+        return types.contacts.Contacts(contacts=[types.Contact(user_id=u.id, mutual=True) for u in people],
+                                       saved_count=len(people), users=people)
+
+    def contacts_ResolveUsername(self, request):
+        """@username (since 1.4.0, for mentions in messages): a person or a chat with that username."""
+        name = request.username.lower()
+        for peer_id, entity in self.entities.items():
+            if (getattr(entity, "username", None) or "").lower() == name:
+                users, chats = self._entities_of([peer_id], [])
+                return types.contacts.ResolvedPeer(peer=utils.get_peer(peer_id), chats=chats, users=users)
+        for u in self.users.values():
+            if (u.username or "").lower() == name:
+                return types.contacts.ResolvedPeer(peer=types.PeerUser(u.id), chats=[], users=[u])
+        raise errors.UsernameNotOccupiedError(request)
+
     def messages_GetMessages(self, request):
         wanted = {i.id for i in request.id if isinstance(i, types.InputMessageID)}
         found = [copy.copy(x) for p, ms in self.messages.items() if not self._channel_like(p) for x in ms if x.id in wanted]
@@ -563,10 +677,17 @@ class Backend(Writes, Script):
                 types.ForumTopic, id=topic.id, date=top.date, title=topic.title, icon_color=topic.color, top_message=top.id,
                 read_inbox_max_id=self.topic_read[(peer_id, topic.id)], read_outbox_max_id=top.id,
                 unread_count=self.topic_unread(peer_id, topic), from_id=types.PeerUser(chat.owner.id) if chat.owner else types.PeerUser(self.me.id),
-                peer=self.peer_of(chat), notify_settings=types.PeerNotifySettings()))
+                peer=self.peer_of(chat), notify_settings=types.PeerNotifySettings(), draft=self._draft(peer_id, topic.id)))
         topics.sort(key=lambda t: t.date, reverse=True)
         users, chats = self._entities_of([peer_id], tops)
         return m_types.ForumTopics(count=len(topics), topics=topics[:request.limit], messages=tops, chats=chats, users=users, pts=1)
+
+    def messages_GetForumTopicsByID(self, request):
+        """Since 1.4.0 (a topic's draft): the same topics as GetForumTopics, only the asked ones."""
+        everything = self.messages_GetForumTopics(type("All", (), {"peer": request.peer, "limit": 1000})())
+        everything.topics = [t for t in everything.topics if t.id in request.topics]
+        everything.count = len(everything.topics)
+        return everything
 
     # ---- who is who -----------------------------------------------------------------------------
     def users_GetUsers(self, request):
@@ -602,7 +723,7 @@ class Backend(Writes, Script):
             if person.id not in known:
                 participants.append(types.ChatParticipant(user_id=person.id, inviter_id=owner.id if owner else person.id, date=NOW))
         participants.append(types.ChatParticipant(user_id=self.me.id, inviter_id=self.me.id, date=NOW))
-        full = blank(types.ChatFull, id=chat.raw_id, about="", participants=types.ChatParticipants(
+        full = blank(types.ChatFull, id=chat.raw_id, about=chat.about, participants=types.ChatParticipants(
             chat_id=chat.raw_id, participants=participants, version=1), notify_settings=types.PeerNotifySettings(),
             available_reactions=types.ChatReactionsAll())
         users, chats = self._entities_of([peer_id])
@@ -612,7 +733,7 @@ class Backend(Writes, Script):
     def channels_GetFullChannel(self, request):
         peer_id = utils.get_peer_id(types.PeerChannel(request.channel.channel_id))
         chat = self.by_peer[peer_id]
-        full = blank(types.ChannelFull, id=chat.raw_id, about="", participants_count=chat.participants,
+        full = blank(types.ChannelFull, id=chat.raw_id, about=chat.about, participants_count=chat.participants,
                      chat_photo=self.channel_photos.get(peer_id) or types.PhotoEmpty(id=0), notify_settings=types.PeerNotifySettings(),
                      available_reactions=types.ChatReactionsAll())
         users, chats = self._entities_of([peer_id])

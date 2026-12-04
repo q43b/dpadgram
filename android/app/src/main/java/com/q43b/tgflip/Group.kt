@@ -13,6 +13,8 @@ data class Group(
     val total: Int?,
     val members: List<Member>?,
     val partial: Boolean,
+    val description: String? = null,  // 2.0
+    val username: String? = null,  // a public group's or channel's @name (2.0)
 ) {
     companion object {
         fun fromJson(json: JSONObject) = Group(
@@ -25,6 +27,8 @@ data class Group(
                 List(a.length()) { i -> Member.fromJson(a.getJSONObject(i)) }
             },
             partial = json.optBoolean("partial"),
+            description = if (json.isNull("description")) null else json.getString("description").takeIf { it.isNotEmpty() },
+            username = if (json.isNull("username")) null else json.getString("username").takeIf { it.isNotEmpty() },
         )
     }
 }

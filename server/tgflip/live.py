@@ -7,7 +7,8 @@ from telethon import errors, events, types, utils
 import module_loader
 
 from tgflip.account import account, client, on
-from tgflip.messages import TYPING_ACTIONS, status_json, call_of, message_json, poll_of, service_of, custom_emoji_of, file_of, forget_forum_unread, image_of, is_edited, learn_live_custom_emoji, reactions_list, reactions_of, reply_of, round_of, sender_id_of, sender_name, sticker_of, topic_of, video_of, voice_of
+from tgflip.muting import muted_now, until_of
+from tgflip.messages import GENERAL_TOPIC, draft_text, TYPING_ACTIONS, status_json, call_of, message_json, poll_of, service_of, custom_emoji_of, links_of, file_of, forget_forum_unread, image_of, is_edited, learn_live_custom_emoji, reactions_list, reactions_of, reply_of, round_of, sender_id_of, sender_name, sticker_of, topic_of, video_of, voice_of
 
 
 async def broadcast(data):
@@ -47,8 +48,8 @@ async def on_new_message(event):
     })
 
 
-# Telethon's NewMessage skips service messages, but call records and "X pinned a message" are worth
-# showing live. Calls only happen in private chats (UpdateNewMessage); pins happen anywhere.
+# Telethon's NewMessage skips service messages, but call records and service lines ("X pinned a message",
+# "X joined the group"...) are worth showing live. Calls only happen in private chats (UpdateNewMessage).
 @on(events.Raw((types.UpdateNewMessage, types.UpdateNewChannelMessage)))
 async def on_service_message(update):
     message = update.message
@@ -56,6 +57,9 @@ async def on_service_message(update):
         return
     if call_of(message) is None and service_of(message) is None:
         return
+    entities = getattr(update, "_entities", None)
+    if entities and hasattr(message, "_finish_init"):
+        message._finish_init(client, entities, None)  # the people it names (joined, added...)
     await broadcast({
         "type": "message",
         "chat_id": utils.get_peer_id(message.peer_id),
@@ -118,6 +122,30 @@ async def display_name(user_id):
         return "Someone"
 
 
+# A chat muted or unmuted on another device: the apps refetch their chat lists
+@on(events.Raw(types.UpdateNotifySettings))
+async def on_notify_settings(update):
+    if isinstance(update.peer, types.NotifyPeer):
+        await broadcast({"type": "muted", "chat_id": utils.get_peer_id(update.peer.peer),
+                         "muted": muted_now(until_of(update.notify_settings.mute_until))})
+
+
+# Chats moved into or out of the archive (here, on another device, or by Telegram when a message came)
+@on(events.Raw(types.UpdateFolderPeers))
+async def on_folder_peers(update):
+    for folder_peer in update.folder_peers:
+        await broadcast({"type": "archived", "chat_id": utils.get_peer_id(folder_peer.peer),
+                         "archived": folder_peer.folder_id == 1})
+
+
+# A draft changed on another device (or here): the chat list shows it, an open chat takes it
+@on(events.Raw(types.UpdateDraftMessage))
+async def on_draft(update):
+    topic = update.top_msg_id if update.top_msg_id not in (None, GENERAL_TOPIC) else None
+    await broadcast({"type": "draft", "chat_id": utils.get_peer_id(update.peer), "topic_id": topic,
+                     "text": draft_text(update.draft) or ""})
+
+
 @on(events.MessageEdited)
 async def on_edited(event):
     await learn_live_custom_emoji(getattr(event.message, "reactions", None))
@@ -129,6 +157,7 @@ async def on_edited(event):
         "edited": is_edited(event.message),
         "reactions": reactions_of(event.message),  # some reaction changes arrive as edits
         "custom_emoji": custom_emoji_of(event.message),
+        "links": links_of(event.message),
     })
 
 

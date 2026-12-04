@@ -22,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import android.widget.Toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -54,6 +55,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var folders: Folders
     private var folderId: Long? = null
     private val folder: Folder? get() = folderId?.let { folders.find(it) }
+    // Telegram's archive (2.0) is opened like a folder, under this id
+    private val inArchive get() = folderId == ARCHIVE_ID
     // Inside a folder, Back returns to all chats instead of leaving the app
     private val leaveFolderOnBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = switchFolder(null)
@@ -132,7 +135,7 @@ class MainActivity : AppCompatActivity() {
             return true
         }
         if (event.isRightSoftKey()) {
-            if (event.action == KeyEvent.ACTION_UP) selectedChat()?.let(::openGeneral)
+            if (event.action == KeyEvent.ACTION_UP) selectedChat()?.let(::showChatOptions)
             return true
         }
         if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
@@ -149,7 +152,93 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateSoftKey() {
         softKeys.setLeft(getString(R.string.soft_key_search))
-        softKeys.setRight(if (selectedChat()?.forum == true) getString(R.string.soft_key_general) else null)
+        softKeys.setRight(if (selectedChat() != null) getString(R.string.soft_key_options) else null)
+    }
+
+    // F2 on a chat (2.0): what can be done with it, each in a fixed place (number keys pick); the grid opens
+    // on the middle.
+    private fun showChatOptions(chat: Chat) {
+        KeyGrid.show(this, chat.name, listOf(
+            KeyGrid.Item(if (chat.muted) "🔔" else "🔇", getString(if (chat.muted) R.string.grid_unmute else R.string.grid_mute),
+                enabled = !chat.self) {
+                startMute(chat)
+            },
+            KeyGrid.Item(if (chat.archived) "📤" else "🗄", getString(if (chat.archived) R.string.grid_unarchive else R.string.grid_archive),
+                enabled = !chat.self) { archive(chat, !chat.archived) },
+            KeyGrid.Item("#", getString(R.string.grid_general), enabled = chat.forum) { openGeneral(chat) },
+            KeyGrid.Item(if (chat.id > 0) "👤" else "👥", getString(R.string.grid_info)) {
+                if (chat.id > 0) ProfileActivity.start(this, chat.id, chat.name, canMessage = false)
+                else GroupInfoActivity.start(this, chat.id, chat.name)
+            },
+            KeyGrid.Item("✓", getString(R.string.grid_mark_read), enabled = chat.unread > 0 && !chat.forum) { markRead(chat) },
+            // A person (Direct accounts, which can call)
+            KeyGrid.Item("☎", getString(R.string.grid_call), enabled = chat.id > 0 && !chat.self && Calling.available(this)) {
+                Calling.call(this, chat.id)
+            },
+            null,
+            // Careful ones at the bottom, in the middle: leave a group or channel, block a person
+            KeyGrid.Item(if (chat.id > 0) "🚫" else "🚪", getString(if (chat.id > 0) R.string.grid_block else R.string.grid_leave),
+                enabled = !chat.self) {
+                api?.let { api ->
+                    if (chat.id > 0) Membership.askBlock(this, api, chat.id, chat.name, null) {}
+                    else Membership.askLeave(this, api, chat) { loadChats(quiet = true) }
+                }
+            },
+            null,
+        ))
+    }
+
+    // Muted: unmute at once. Not muted: for how long
+    private fun startMute(chat: Chat) {
+        if (chat.muted) return mute(chat, 0)
+        val choices = listOf(R.string.mute_hour to 3600, R.string.mute_8_hours to 8 * 3600,
+            R.string.mute_2_days to 2 * 86400, R.string.mute_forever to MUTE_FOREVER)
+        MessageMenu.choose(this, getString(R.string.mute_title, chat.name), choices.map { getString(it.first) }) { i ->
+            mute(chat, choices[i].second)
+        }
+    }
+
+    private fun mute(chat: Chat, seconds: Int) {
+        val api = api ?: return
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { api.muteChat(chat.id, seconds) }
+            } catch (e: IOException) {
+                Toast.makeText(this@MainActivity, getString(R.string.mute_failed), Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            Toast.makeText(this@MainActivity, getString(if (seconds == 0) R.string.unmuted else R.string.muted),
+                Toast.LENGTH_SHORT).show()
+            loadChats(quiet = true)
+        }
+    }
+
+    private fun archive(chat: Chat, archived: Boolean) {
+        val api = api ?: return
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { api.setArchived(chat.id, archived) }
+            } catch (e: IOException) {
+                Toast.makeText(this@MainActivity, getString(R.string.mute_failed), Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            Toast.makeText(this@MainActivity, getString(if (archived) R.string.archived else R.string.unarchived),
+                Toast.LENGTH_SHORT).show()
+            loadChats(quiet = true)
+        }
+    }
+
+    // From the options grid: the same deliberate "Mark as read" as F1 in the chat
+    private fun markRead(chat: Chat) {
+        val api = api ?: return
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { api.markRead(chat.id, null) }
+            } catch (e: IOException) {
+                return@launch
+            }
+            loadChats(quiet = true)
+        }
     }
 
     private fun openChat(chat: Chat) {
@@ -267,7 +356,7 @@ class MainActivity : AppCompatActivity() {
     // On a fresh screen, show the chats saved last time while the real ones load.
     // In a folder: those of the saved chats that are in it.
     private suspend fun showSavedChats() {
-        if (chats.isNotEmpty()) return
+        if (chats.isNotEmpty() || inArchive) return  // the archive isn't saved offline
         val saved = withContext(Dispatchers.IO) { cache.loadChats() } ?: return
         val folder = folder
         if (folder != null) {
@@ -286,17 +375,21 @@ class MainActivity : AppCompatActivity() {
         val api = api ?: return
         if (!quiet) showStatus(getString(R.string.loading))
         val folder = folder
+        val target = folderId
         val inAnyFolder = folders.load().flatMap { it.chatIds }.toSet()
         lifecycleScope.launch {
             try {
                 val (inFolders, fresh) = withContext(Dispatchers.IO) {
                     val inFolders = api.getChatsByIds(inAnyFolder)  // no request without folders
                     // Only the full list is saved offline
-                    val fresh = if (folder == null) api.getChats(chatLimit).also(cache::saveChats)
-                    else inFolders.filter { it.id in folder.chatIds }
+                    val fresh = when {
+                        target == ARCHIVE_ID -> api.getChats(chatLimit, archived = true)
+                        folder == null -> api.getChats(chatLimit).also(cache::saveChats)
+                        else -> inFolders.filter { it.id in folder.chatIds }
+                    }
                     inFolders to fresh
                 }
-                if (folderId != folder?.id) return@launch  // switched folders meanwhile
+                if (folderId != target) return@launch  // switched folders meanwhile
                 folderChats = inFolders
                 showChats(fresh)
             } catch (e: BadTokenException) {
@@ -324,6 +417,7 @@ class MainActivity : AppCompatActivity() {
         fillRows()
         when {
             chats.isNotEmpty() -> status.visibility = View.GONE
+            inArchive -> showStatus(getString(R.string.archive_empty))
             folderId != null -> showStatus(getString(R.string.folder_empty))
             else -> showStatus(getString(R.string.no_chats))
         }
@@ -339,7 +433,7 @@ class MainActivity : AppCompatActivity() {
         chatAdapter.addAll(chats.map(::chatRow))
         // A full page means there may be more. The selection stays on this row's position,
         // so after loading more it lands on the first newly loaded chat. Folders are complete.
-        if (folderId == null && loadedChats.size >= chatLimit) chatAdapter.add(getString(R.string.show_more_chats))
+        if ((folderId == null || inArchive) && loadedChats.size >= chatLimit) chatAdapter.add(getString(R.string.show_more_chats))
         chatAdapter.notifyDataSetChanged()
     }
 
@@ -349,7 +443,7 @@ class MainActivity : AppCompatActivity() {
     // "📁 Folders… (12)" at the top of all chats; inside a folder "📁 Work · Folders… (12)".
     // The number is the total unread across the folders that count.
     private fun foldersRow(): CharSequence {
-        val name = folder?.name
+        val name = if (inArchive) getString(R.string.archive) else folder?.name
         val base = if (name == null) getString(R.string.folders_row) else getString(R.string.folders_row_in, name)
         val total = totalUnread()
         val text = SpannableString(if (total > 0) "$base ($total)" else base)
@@ -357,12 +451,12 @@ class MainActivity : AppCompatActivity() {
         return text
     }
 
-    private fun unreadIn(folder: Folder) = folderChats.filter { it.id in folder.chatIds }.sumOf { it.unread }
+    private fun unreadIn(folder: Folder) = folderChats.filter { it.id in folder.chatIds && !it.muted }.sumOf { it.unread }
 
     // A chat in several counting folders counts once
     private fun totalUnread(): Int {
         val counted = folders.load().filter { it.countUnread }.flatMap { it.chatIds }.toSet()
-        return folderChats.filter { it.id in counted }.sumOf { it.unread }
+        return folderChats.filter { it.id in counted && !it.muted }.sumOf { it.unread }
     }
 
     private fun folderLabel(folder: Folder): String {
@@ -387,12 +481,13 @@ class MainActivity : AppCompatActivity() {
     private fun showFoldersMenu() {
         val current = folder
         val entries = mutableListOf<Pair<String, () -> Unit>>()
-        if (current != null) entries += getString(R.string.all_chats) to { switchFolder(null) }
+        if (current != null || inArchive) entries += getString(R.string.all_chats) to { switchFolder(null) }
+        if (!inArchive) entries += getString(R.string.archive_entry) to { switchFolder(ARCHIVE_ID) }
         for (f in folders.load()) {
             if (f.id != current?.id) entries += folderLabel(f) to { switchFolder(f.id) }
         }
         entries += getString(R.string.folder_settings) to ::showFolderSettings
-        val title = current?.name ?: getString(R.string.folders)
+        val title = if (inArchive) getString(R.string.archive) else current?.name ?: getString(R.string.folders)
         MessageMenu.choose(this, title, entries.map { it.first }) { entries[it].second() }
     }
 
@@ -556,10 +651,18 @@ class MainActivity : AppCompatActivity() {
     // Below it, smaller and grayed, the newest message: "14:05 Anna: hi there…"
     private fun chatRow(chat: Chat): CharSequence {
         val name = if (chat.forum) "${chat.name} ›" else chat.name
-        val title = if (chat.unread > 0) "$name (${chat.unread})" else name
+        val shown = if (chat.muted) "$name 🔇" else name
+        val title = if (chat.unread > 0) "$shown (${chat.unread})" else shown
         // Someone typing there: that instead of the last message, in the accent color
         Presence.typingText(this, typing.typers(chat.id, wholeChat = true), group = chat.id < 0)?.let { doing ->
             val line = SpannableString(doing)
+            line.setSpan(RelativeSizeSpan(0.8f), 0, line.length, 0)
+            line.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).accent), 0, line.length, 0)
+            return TextUtils.concat(title, "\n", line)
+        }
+        // A draft of mine there: that instead of the last message, like Telegram's apps
+        chat.draft?.let { draft ->
+            val line = SpannableString(getString(R.string.chat_draft, MessageFormat.snippet(draft, PREVIEW_LENGTH)))
             line.setSpan(RelativeSizeSpan(0.8f), 0, line.length, 0)
             line.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).accent), 0, line.length, 0)
             return TextUtils.concat(title, "\n", line)
@@ -595,7 +698,7 @@ class MainActivity : AppCompatActivity() {
         // A new message or a read elsewhere changes unread counts and order;
         // edits and deletes can change the newest message shown in the preview
         when (event.optString("type")) {
-            "message", "read", "edited", "deleted" -> refreshSoon()
+            "message", "read", "edited", "deleted", "muted", "draft", "archived" -> refreshSoon()
         }
     }
 
@@ -641,6 +744,7 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val PAGE_SIZE = 20
+        const val ARCHIVE_ID = -1L  // folderId of Telegram's archive (app folders have positive ids)
         const val REFRESH_GAP_MS = 1000L
         const val PREVIEW_LENGTH = 32  // about one line of the small preview text
         const val SENDER_LENGTH = 12

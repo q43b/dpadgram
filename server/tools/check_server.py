@@ -88,6 +88,48 @@ word = next((w for m in reversed(msgs or []) for w in m["text"].split() if len(w
 if word:
     check("search messages", f"/search_messages?q={urllib.parse.quote(word)}&limit=10")
     check("search in a chat", f"/search_messages?q={urllib.parse.quote(word)}&limit=10&chat_id={private['id']}")
+# Links (2.0): the first @mention in the recent messages, resolved to its person or chat
+mention = next((link["value"] for c in chats[:10] if not c["forum"]
+                for m in (call(f"/messages/{c['id']}?limit=30")[1] or []) for link in m.get("links") or []
+                if link["kind"] == "mention"), None)
+if mention:
+    check("resolve", f"/resolve/{urllib.parse.quote(mention)}")
+
+check("archived chats", "/chats?archived=true&limit=10")
+check("contacts", "/contacts")
+check("draft", f"/draft/{private['id']}")
+if forum and topics:
+    check("topic draft", f"/draft/{forum['id']}?topic_id={topics[0]['id']}")
+
+# Changes (only where TGFLIP_WRITES=1, the made-up account of check_mockgram): mute a chat for a minute,
+# see it muted in /chats, unmute it again
+if os.environ.get("TGFLIP_WRITES") == "1":
+    check("mute", "/mute", method="POST", body={"chat_id": private["id"], "seconds": 60})
+    muted = next((c["muted"] for c in call("/chats?limit=30")[1] if c["id"] == private["id"]), None)
+    print(f"{'muted after mute':28} {muted}")
+    check("unmute", "/mute", method="POST", body={"chat_id": private["id"], "seconds": 0})
+    muted = next((c["muted"] for c in call("/chats?limit=30")[1] if c["id"] == private["id"]), None)
+    print(f"{'unmuted after unmute':28} {not muted}")
+    check("save draft", "/draft", method="POST", body={"chat_id": private["id"], "text": "half a thought"})
+    draft = next((c["draft"] for c in call("/chats?limit=30")[1] if c["id"] == private["id"]), None)
+    print(f"{'draft in chats':28} {draft == 'half a thought'}")
+    print(f"{'draft read back':28} {call('/draft/' + str(private['id']))[1] == {'text': 'half a thought'}}")
+    check("clear draft", "/draft", method="POST", body={"chat_id": private["id"], "text": ""})
+    check("archive", "/archive", method="POST", body={"chat_id": private["id"], "archived": True})
+    in_archive = any(c["id"] == private["id"] for c in call("/chats?archived=true&limit=30")[1])
+    in_main = any(c["id"] == private["id"] for c in call("/chats?limit=30")[1])
+    print(f"{'archived, not in main':28} {in_archive and not in_main}")
+    check("unarchive", "/archive", method="POST", body={"chat_id": private["id"], "archived": False})
+    print(f"{'back in main':28} {any(c['id'] == private['id'] for c in call('/chats?limit=30')[1])}")
+    check("block", "/block", method="POST", body={"user_id": private["id"], "blocked": True})
+    print(f"{'blocked in profile':28} {call('/profile/' + str(private['id']))[1].get('blocked') is True}")
+    check("unblock", "/block", method="POST", body={"user_id": private["id"], "blocked": False})
+    channel = next((c for c in chats if c["id"] < -1000000000000 and not c["forum"] and c["id"] != (group or {}).get("id")), None)
+    if channel:
+        check("leave", "/leave", method="POST", body={"chat_id": channel["id"]})
+        print(f"{'left, gone from chats':28} {all(c['id'] != channel['id'] for c in call('/chats?limit=30')[1])}")
+        check("join", "/join", method="POST", body={"chat_id": channel["id"]})
+        print(f"{'joined, back in chats':28} {any(c['id'] == channel['id'] for c in call('/chats?limit=30')[1])}")
 
 found = {}
 for c in chats:

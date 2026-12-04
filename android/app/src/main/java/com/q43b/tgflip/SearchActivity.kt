@@ -36,6 +36,8 @@ import java.io.IOException
 // people) and messages in all chats; OK opens the chat, or the chat at that message. From a chat (its F2
 // grid): messages in that chat (or topic) only; OK goes back to the chat at that message. It searches a
 // moment after typing stops. Down goes from the box to the results, Up from the first result back.
+// Starting a chat (2.0): with nothing typed it lists my contacts, and "@name" finds exactly that person or
+// chat, so anyone can be written to from here.
 class SearchActivity : AppCompatActivity() {
     private sealed class Row {
         class Header(val text: String) : Row()
@@ -53,6 +55,7 @@ class SearchActivity : AppCompatActivity() {
     private var previewColor = 0
     private var searching: Job? = null
     private var shownQuery = ""
+    private var contacts: List<Chat>? = null
 
     // In one chat: its id, topic and name; null = everywhere
     private val chatId: Long? get() = if (intent.hasExtra(EXTRA_CHAT_ID)) intent.getLongExtra(EXTRA_CHAT_ID, 0) else null
@@ -101,7 +104,23 @@ class SearchActivity : AppCompatActivity() {
             true
         }
         input.requestFocus()
+        if (chatId == null) loadContacts()
     }
+
+    private fun loadContacts() {
+        lifecycleScope.launch {
+            val found = try {
+                withContext(Dispatchers.IO) { api.getContacts() }
+            } catch (e: IOException) {
+                return@launch
+            }
+            contacts = found
+            if (input.text.toString().trim().isEmpty()) show(contactRows())
+        }
+    }
+
+    private fun contactRows(): List<Row> =
+        section(getString(R.string.search_contacts, contacts?.size ?: 0), contacts.orEmpty().map { Row.ChatRow(it) })
 
     private fun searchSoon(waitMs: Long) {
         val query = input.text.toString().trim()
@@ -109,7 +128,7 @@ class SearchActivity : AppCompatActivity() {
         searching?.cancel()
         if (query.length < MIN_LENGTH) {
             shownQuery = ""
-            show(emptyList())
+            show(if (query.isEmpty() && chatId == null) contactRows() else emptyList())
             showStatus(if (query.isEmpty()) null else getString(R.string.search_type_more))
             return
         }
@@ -124,7 +143,16 @@ class SearchActivity : AppCompatActivity() {
                     } else {
                         val chats = async { api.searchChats(query, CHAT_LIMIT) }
                         val hits = async { api.searchMessages(query, limit = MESSAGE_LIMIT) }
-                        section(getString(R.string.search_chats), chats.await().map { Row.ChatRow(it) }) +
+                        // "@name": that exact person or chat first, if someone has the username
+                        val exact = async {
+                            val name = query.removePrefix("@")
+                            if (query.startsWith("@") && USERNAME.matches(name)) runCatching { api.resolveUsername(name)?.chat }.getOrNull() else null
+                        }
+                        val chatList = chats.await().let { found ->
+                            val one = exact.await()
+                            if (one == null || found.any { it.id == one.id }) found else listOf(one) + found
+                        }
+                        section(getString(R.string.search_chats), chatList.map { Row.ChatRow(it) }) +
                             section(getString(R.string.search_messages), hits.await().map { Row.HitRow(it) })
                     }
                 }
@@ -238,6 +266,7 @@ class SearchActivity : AppCompatActivity() {
         private const val MESSAGE_LIMIT = 30
         private const val IN_CHAT_LIMIT = 50
         private const val SNIPPET_LENGTH = 90
+        private val USERNAME = Regex("[A-Za-z][A-Za-z0-9_]{3,31}")
         private const val LEAD = 30  // a found word further in than this: the line starts nearer to it
 
         fun start(context: Context) = context.startActivity(Intent(context, SearchActivity::class.java))

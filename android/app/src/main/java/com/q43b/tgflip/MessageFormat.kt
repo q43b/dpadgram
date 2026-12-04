@@ -78,7 +78,9 @@ object MessageFormat {
         m.file != null -> file(context, m.file, m.text)
         m.gif != null -> gif(context)
         m.poll != null -> poll(context, m.poll, m.poll.question)
-        m.service == "pin" -> pinned(context)
+        m.contact != null -> contact(context, m.contact.name, m.contact.phone)
+        m.location != null -> location(context, m.location.title, m.location)
+        m.service != null -> service(context, m.service, m.action, m.out)
         else -> m.text
     }
 
@@ -101,6 +103,9 @@ object MessageFormat {
             last.kind == "round" -> round(context, null)
             last.kind == "gif" -> snippet(gif(context) + if (last.text.isEmpty()) "" else ": ${last.text}", length)
             last.kind == "poll" -> snippet(poll(context, null, last.text), length)
+            last.kind == "contact" -> snippet(contact(context, last.text, ""), length)
+            last.kind == "location" -> snippet(location(context, last.text, null), length)
+            last.service != null -> snippet(service(context, last.service, last.action, last.out), length)
             last.kind == "pin" -> pinned(context)
             last.kind == "sticker" -> sticker(context, last.text)
             last.kind == "media" -> context.getString(R.string.media)
@@ -109,7 +114,7 @@ object MessageFormat {
         }
         // A call line already says who called ("Incoming" / "Outgoing")
         val who = when {
-            last.kind == "call" -> ""
+            last.kind == "call" || (last.service != null && last.action != null) -> ""  // the line names who
             last.out -> "${context.getString(R.string.you)}: "
             last.sender != null -> "${snippet(last.sender, senderLength)}: "
             else -> ""
@@ -164,6 +169,20 @@ object MessageFormat {
         return if (caption.isEmpty()) label else "$label - $caption"
     }
 
+    // "👤 Contact: Anna · +7 912 …" (no phone: just the name)
+    fun contact(context: Context, name: String, phone: String): String {
+        val who = listOf(name, phone).filter { it.isNotEmpty() }.joinToString(" · ")
+        return "👤 ${context.getString(R.string.contact)}" + if (who.isEmpty()) "" else ": $who"
+    }
+
+    // "📍 Location", "📍 Live location", "📍 City Library, 12 Garden Street" (a venue); without the details
+    // (the chat list's preview) the venue's title or "📍 Location"
+    fun location(context: Context, title: String, location: LocationInfo?): String {
+        val place = listOf(title, location?.address.orEmpty()).filter { it.isNotEmpty() }.joinToString(", ")
+        if (place.isNotEmpty()) return "📍 $place"
+        return "📍 " + context.getString(if (location?.live == true) R.string.location_live else R.string.location)
+    }
+
     // "🎞 GIF"
     fun gif(context: Context) = "🎞 ${context.getString(R.string.gif)}"
 
@@ -182,6 +201,40 @@ object MessageFormat {
         if (poll.closed) label += " · ${context.getString(R.string.poll_closed)}"
         if (poll.voted) label += " · ✓"
         return "$label: $question"
+    }
+
+    // A service line, naming who did it: "Anna joined the group", "You added Leo, Mia", "Anna changed the
+    // group name to «Study group»"... out = I did it. Without details (older servers): "pinned a message"
+    // for a pin, else "[event]".
+    fun service(context: Context, kind: String, action: ServiceAction?, out: Boolean): String {
+        if (action == null) return if (kind == "pin") pinned(context) else context.getString(R.string.event)
+        val by = if (out) context.getString(R.string.you) else action.by ?: context.getString(R.string.service_someone)
+        val users = action.users.joinToString(", ").ifEmpty { context.getString(R.string.service_someone) }
+        val title = action.title.orEmpty()
+        return when (kind) {
+            "pin" -> "📌 " + context.getString(R.string.service_pin, by)
+            "joined" -> context.getString(R.string.service_joined, by)
+            "added" -> context.getString(R.string.service_added, by, users)
+            "left" -> context.getString(R.string.service_left, by)
+            "removed" -> context.getString(R.string.service_removed, by, users)
+            "created" -> context.getString(R.string.service_created, by, title)
+            "channel_created" -> context.getString(R.string.service_channel_created, title)
+            "title" -> context.getString(R.string.service_title, by, title)
+            "photo" -> context.getString(R.string.service_photo, by)
+            "photo_removed" -> context.getString(R.string.service_photo_removed, by)
+            "migrated" -> context.getString(R.string.service_migrated)
+            "topic_created" -> context.getString(R.string.service_topic_created, by, title)
+            "topic_edited" -> if (title.isEmpty()) context.getString(R.string.service_topic_changed, by)
+                else context.getString(R.string.service_topic_renamed, by, title)
+            "screenshot" -> context.getString(R.string.service_screenshot, by)
+            "signed_up" -> context.getString(R.string.service_signed_up, by)
+            "video_chat" -> action.duration?.let { context.getString(R.string.service_video_chat_ended, duration(it)) }
+                ?: context.getString(R.string.service_video_chat_started)
+            "history_cleared" -> context.getString(R.string.service_history_cleared)
+            "auto_delete" -> context.getString(R.string.service_auto_delete, by)
+            "custom" -> action.text ?: context.getString(R.string.event)
+            else -> context.getString(R.string.event)
+        }
     }
 
     // "📌 pinned a message"

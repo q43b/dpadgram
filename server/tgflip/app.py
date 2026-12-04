@@ -17,7 +17,7 @@ from tgflip.traffic import TrafficFilter
 # Loaded for what they register: the endpoints (on api and live_router) and the Telegram
 # update handlers (@on), which lifespan then registers on every account
 from tgflip import live, update_check  # noqa: F401
-from tgflip.routes import chats, live_connections, media, reactions, search, server, stickers  # noqa: F401
+from tgflip.routes import chats, live_connections, media, membership, reactions, search, server, stickers  # noqa: F401
 
 
 # The web page lives next to server.py (one folder up from here), also inside the packaged server

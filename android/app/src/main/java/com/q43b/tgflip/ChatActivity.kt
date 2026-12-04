@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.media.AudioManager
 import android.net.Uri
+import android.widget.Toast
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -23,6 +24,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.ImageSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
+import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -42,6 +44,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -115,6 +118,8 @@ class ChatActivity : AppCompatActivity() {
         MessageAction(R.string.action_request_reads, isAvailable = { it.out && it.call == null && !isPrivateChat() && !isChannel() }) {
             requestReads(it)
         },
+        // Addresses, @usernames and mentions in the text (2.0): one opens at once, several are listed
+        MessageAction(R.string.action_open_link, isAvailable = { it.links.isNotEmpty() }) { openLinks(it) },
         MessageAction(R.string.action_open_file, isAvailable = { it.file != null }) {
             downloadFile(it, open = true)
         },
@@ -135,6 +140,11 @@ class ChatActivity : AppCompatActivity() {
         // Call records can only be deleted: Telegram refuses replies to them and forwarding them
         MessageAction(R.string.action_open_poll, isAvailable = { it.poll != null }) { openMedia(it) },
         MessageAction(R.string.action_play_gif, isAvailable = { it.gif != null }) { openMedia(it) },
+        MessageAction(R.string.action_open_contact, isAvailable = { it.contact != null }) { openMedia(it) },
+        MessageAction(R.string.action_dial, isAvailable = { it.contact?.phone?.isNotEmpty() == true && it.contact.userId != null }) {
+            dial(it.contact!!.phone)
+        },
+        MessageAction(R.string.action_open_map, isAvailable = { it.location != null }) { openMedia(it) },
         MessageAction(R.string.action_reply, isAvailable = { it.call == null && it.service == null }, perform = ::startReply),
         MessageAction(R.string.action_react, isAvailable = { it.call == null && it.service == null }, perform = ::startReact),
         MessageAction(R.string.action_go_to_original, isAvailable = { it.replyToId != null }, perform = ::goToOriginal),
@@ -155,6 +165,11 @@ class ChatActivity : AppCompatActivity() {
     private lateinit var composeBar: TextView
     private var replyingTo: Message? = null
     private var editing: Message? = null
+    // Drafts (2.0): what Telegram keeps as this chat's draft, so leaving saves only a change
+    private var telegramDraft = ""
+    // A public group or channel I'm only looking at (2.0): the Write row joins it instead
+    private var notJoined = false
+    private var draftAsked = false
     // Back while the box is open: first cancels a reply or edit, then closes the box (a draft stays)
     private val cancelComposeOnBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = if (replyingTo != null || editing != null) cancelCompose() else hideWriter(toList = true)
@@ -226,6 +241,7 @@ class ChatActivity : AppCompatActivity() {
         chatId = intent.getLongExtra(EXTRA_CHAT_ID, 0)
         if (savedInstanceState == null && intent.hasExtra(EXTRA_GO_TO)) pendingGoTo = intent.getLongExtra(EXTRA_GO_TO, 0)
         if (intent.hasExtra(EXTRA_TOPIC_ID)) topicId = intent.getLongExtra(EXTRA_TOPIC_ID, 0)
+        notJoined = intent.getBooleanExtra(EXTRA_PUBLIC, false)
         voice = VoicePlayer(this, lifecycleScope, ::refreshRow).also { it.api = api }
         // Animated (Settings > Stickers, since 0.16.0-beta): animated and video stickers play
         stickers = StickerLoader(this, lifecycleScope, plays = StickerSetting.plays(this)) {
@@ -323,6 +339,7 @@ class ChatActivity : AppCompatActivity() {
                 withContext(Dispatchers.IO) { cache.loadMessages(chatId, topicId) }?.let(::showMessages)
             }
             loadStatus()
+            loadDraft()
             val goTo = pendingGoTo
             pendingGoTo = null
             if (goTo != null) goToFound(goTo) else loadMessages(quiet = false)
@@ -346,6 +363,7 @@ class ChatActivity : AppCompatActivity() {
         recorder.cancel()
         presenceTicker?.cancel()
         api.chatShown(chatId, false)
+        saveDraft()
         tellWhatImDoing(leaving = true)
         typing.clear()
         live?.stop()
@@ -999,7 +1017,7 @@ class ChatActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val fresh = withContext(Dispatchers.IO) {
-                    if (topicId == null) api.getChats().find { it.id == chatId }?.unread
+                    if (topicId == null) api.getChatsByIds(listOf(chatId)).firstOrNull()?.unread
                     else api.getTopics(chatId).find { it.id == topicId }?.unread
                 } ?: return@launch
                 unread = fresh
@@ -1021,7 +1039,7 @@ class ChatActivity : AppCompatActivity() {
     // Does a message get a media row under its message row? (Calls have their own line.)
     private fun hasMedia(m: Message) =
         m.call == null && m.service == null && (m.image != null || m.video != null || m.round != null || m.voice != null ||
-            m.file != null || m.sticker != null || m.gif != null || m.poll != null)
+            m.file != null || m.sticker != null || m.gif != null || m.poll != null || m.contact != null || m.location != null)
 
     // A sticker or GIF with its picture shown is one row: everything about the message (reply quote,
     // time, sender, caption, the media line, reactions) to the left of the picture, so it takes no more
@@ -1129,7 +1147,7 @@ class ChatActivity : AppCompatActivity() {
         val ref = refs.getOrNull(position) ?: return
         when (ref.messageIndex) {
             OLDER_ROW -> return loadOlder()
-            WRITE_ROW -> return openWriter()
+            WRITE_ROW -> return if (notJoined) joinHere() else openWriter()
             DAY_ROW -> return
         }
         if (style == ChatStyle.Style.INBOX) return openReader(ref.messageIndex)
@@ -1149,11 +1167,60 @@ class ChatActivity : AppCompatActivity() {
             m.voice != null -> if (voice.currentId == m.id) voice.stop() else voice.play(chatId, m.id)
             m.gif != null -> VideoActivity.start(this, chatId, m.id, gif = true)
             m.poll != null -> openPoll.launch(Triple(chatId, m.id, m.poll))
+            m.contact != null -> openContact(m.contact)
+            m.location != null -> openMap(m.location)
             m.sticker != null ->
                 if (StickerSetting.showsPictures(this)) ImageActivity.startSticker(this, chatId, m.id, m.sticker.id, m.sticker.kind)
                 else pickSticker.launch(StickerPickerActivity.PackOf(m.sticker.id, chatId, m.id))
+            m.links.isNotEmpty() -> openLinks(m)
         }
     }
+
+    // "Anna joined the group", "You pinned a message"...
+    private fun serviceLine(m: Message) = MessageFormat.service(this, m.service!!, m.action, m.out)
+
+    // ---- shared contacts and places (2.0) ----
+
+    // A person on Telegram: their profile (Send message from there); else the phone's dialer
+    private fun openContact(contact: ContactInfo) {
+        val userId = contact.userId
+        if (userId != null) return ProfileActivity.start(this, userId, contact.name, canMessage = true)
+        if (contact.phone.isNotEmpty()) dial(contact.phone)
+    }
+
+    private fun dial(phone: String) = startOrSay(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(phone))), R.string.no_dialer)
+
+    // The phone's maps app, with a pin labelled by the venue's name
+    private fun openMap(place: LocationInfo) {
+        val point = String.format(java.util.Locale.US, "%.6f,%.6f", place.lat, place.lon)
+        val label = place.title.ifEmpty { getString(R.string.location) }
+        startOrSay(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$point?q=$point(${Uri.encode(label)})")), R.string.no_maps)
+    }
+
+    private fun startOrSay(intent: Intent, noApp: Int) {
+        try {
+            startActivity(intent)
+        } catch (e: android.content.ActivityNotFoundException) {
+            Toast.makeText(this, noApp, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // ---- links and mentions (2.0) ----
+
+    private fun openLinks(m: Message) {
+        val links = m.links.distinctBy { it.kind to it.value }
+        if (links.size == 1) return Links.open(this, api, links[0], shownText(m, links[0]))
+        val labels = links.map { link ->
+            val shown = shownText(m, link)
+            if (link.kind == "url" && shown != link.value) "$shown · ${link.value}" else shown.ifEmpty { link.value }
+        }
+        MessageMenu.choose(this, getString(R.string.links_title), labels) { i -> Links.open(this, api, links[i], shownText(m, links[i])) }
+    }
+
+    // The link's own words in the message ("@mia", "example.com", a hidden link's text)
+    private fun shownText(m: Message, link: Link): String =
+        if (link.offset >= 0 && link.offset + link.length <= m.text.length) m.text.substring(link.offset, link.offset + link.length)
+        else ""
 
     // Asks for one more page, then keeps the highlight on the message that was at the top,
     // so Up continues into the newly loaded older ones
@@ -1305,6 +1372,7 @@ class ChatActivity : AppCompatActivity() {
                 if (isInThisTopic(event)) onLiveMessage(event)
             }
             "edited" -> onLiveEdit(event)
+            "draft" -> onLiveDraft(event)
             "reactions" -> onLiveReactions(event)
             "read" -> refreshUnread()  // read on another device, maybe only partly
             "read_outbox" -> if (isPrivateChat()) onLiveReadOutbox(event.optLong("max_id"))
@@ -1327,8 +1395,9 @@ class ChatActivity : AppCompatActivity() {
         val old = messages.find { it.id == id } ?: return
         val reactions = if (event.has("reactions")) Reaction.listFromJson(event.optJSONArray("reactions")) else old.reactions
         val custom = if (event.has("custom_emoji")) CustomEmoji.listFromJson(event.optJSONArray("custom_emoji")) else old.customEmoji
+        val links = if (event.has("links")) Link.listFromJson(event.optJSONArray("links")) else old.links
         replaceMessage(old.copy(text = event.optString("text"), edited = event.optBoolean("edited"), reactions = reactions,
-            customEmoji = custom))
+            customEmoji = custom, links = links))
     }
 
     // Someone reacted (or took a reaction back): only that message's line changes
@@ -1603,6 +1672,7 @@ class ChatActivity : AppCompatActivity() {
             try {
                 val id = withContext(Dispatchers.IO) { api.sendMessage(chatId, topicId, text, replyToId) }
                 messageInput.text.clear()
+                telegramDraft = ""  // sending clears the draft on Telegram's side
                 cancelCompose()
                 status.visibility = View.GONE
                 val sent = Message(id, text, out = true, date = MessageFormat.now(), replyToId = replyToId)
@@ -1685,6 +1755,64 @@ class ChatActivity : AppCompatActivity() {
         }
     }
 
+    private fun joinHere() {
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { api.joinChat(chatId) }
+            } catch (e: IOException) {
+                showStatus(getString(R.string.join_failed))
+                hideStatusLater(getString(R.string.join_failed))
+                return@launch
+            }
+            notJoined = false
+            refreshRows()
+            showStatus(getString(R.string.joined))
+            hideStatusLater(getString(R.string.joined))
+        }
+    }
+
+    // ---- drafts (2.0) ----
+
+    // Once per screen: Telegram's draft goes into the box, unless I already typed something here
+    private suspend fun loadDraft() {
+        if (draftAsked) return
+        draftAsked = true
+        val draft = try {
+            withContext(Dispatchers.IO) { api.getDraft(chatId, topicId) }
+        } catch (e: IOException) {
+            return
+        } ?: return
+        telegramDraft = draft
+        if (messageInput.text.isEmpty() && editing == null) {
+            messageInput.setText(draft)
+            refreshRows()
+        }
+    }
+
+    // Leaving: what's in the box becomes the draft on all my devices (an empty box clears it). Not while
+    // editing a message: the box holds that message then.
+    private fun saveDraft() {
+        if (editing != null || !draftAsked) return
+        val text = messageInput.text.toString().trim()
+        if (text == telegramDraft) return
+        telegramDraft = text
+        val api = api
+        val chat = chatId
+        val topic = topicId
+        CoroutineScope(Dispatchers.IO).launch { runCatching { api.saveDraft(chat, topic, text) } }
+    }
+
+    // Changed on another device: taken while I'm not writing here
+    private fun onLiveDraft(event: JSONObject) {
+        val topic = if (event.isNull("topic_id")) null else event.optLong("topic_id")
+        if (topic != topicId?.takeIf { it != Topic.GENERAL_ID }) return
+        val text = event.optString("text")
+        telegramDraft = text
+        if (messageInput.visibility == View.VISIBLE || editing != null || messageInput.text.toString().trim() == text) return
+        messageInput.setText(text)
+        refreshRows()
+    }
+
     // Closed again (not while replying or editing); toList: the highlight goes to the Write row
     private fun hideWriter(toList: Boolean) {
         if (messageInput.visibility != View.VISIBLE || replyingTo != null || editing != null) return
@@ -1715,6 +1843,7 @@ class ChatActivity : AppCompatActivity() {
         }
         val call = m.call
         if (call != null) return line.append(MessageFormat.call(this, call, m.out))
+        if (m.service != null && m.action != null) return line.append(serviceLine(m))  // it names who
         val sender = m.sender
         when {
             m.out -> line.append("› ")
@@ -1725,7 +1854,7 @@ class ChatActivity : AppCompatActivity() {
             }
         }
         if (m.replyToId != null) line.append("↪ ")
-        val text = if (m.service == "pin") MessageFormat.pinned(this) else m.text.replace('\n', ' ')
+        val text = if (m.service != null) serviceLine(m) else m.text.replace('\n', ' ')
         if (hasMedia(m)) {
             val start = line.length
             line.append(mediaLine(m))
@@ -1818,6 +1947,7 @@ class ChatActivity : AppCompatActivity() {
 
     // "✎ Write a message…", or the start of a draft left in the hidden box
     private fun writeRowLabel(): String {
+        if (notJoined) return getString(R.string.join_row)
         val draft = messageInput.text.toString().trim()
         return if (draft.isEmpty()) getString(R.string.write_row) else getString(R.string.write_row_draft, MessageFormat.snippet(draft, SNIPPET_LENGTH))
     }
@@ -1910,13 +2040,13 @@ class ChatActivity : AppCompatActivity() {
         val call = message.call
         if (call != null) return withInlineTime(SpannableStringBuilder(formatCall(message, call)), message)
         val text = when {
-            message.service == "pin" -> MessageFormat.pinned(this)
+            message.service != null -> serviceLine(message)
             hasMedia(message) -> message.text
             else -> message.text.ifEmpty { getString(R.string.media) }
         }
         val body = SpannableStringBuilder()
         val sender = message.sender
-        if (!message.out && sender != null && startsRun(index)) {
+        if (!message.out && sender != null && message.service == null && startsRun(index)) {
             body.append(MessageFormat.snippet(sender, SENDER_LENGTH))
             body.setSpan(StyleSpan(Typeface.BOLD), 0, body.length, 0)
             body.append("\n")
@@ -1929,7 +2059,13 @@ class ChatActivity : AppCompatActivity() {
             body.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).textSecondary), start, body.length, 0)
         }
         val line = SpannableStringBuilder(text)
-        addCustomEmoji(line, message)
+        if (message.service != null) {  // a service line names who did it, and looks like the call lines
+            line.setSpan(StyleSpan(Typeface.ITALIC), 0, line.length, 0)
+            line.setSpan(ForegroundColorSpan(Themes.current(this).palette(this).textSecondary), 0, line.length, 0)
+        } else {
+            addCustomEmoji(line, message)
+            addLinks(line, message)
+        }
         body.append(line)
         // The media line in this row (stickers and GIFs beside their picture, media without a caption)
         if (mediaInRow(message)) {
@@ -1973,6 +2109,8 @@ class ChatActivity : AppCompatActivity() {
             ?: message.sticker?.let(::stickerLine)
             ?: message.gif?.let { MessageFormat.gif(this) }
             ?: message.poll?.let { MessageFormat.poll(this, it, it.question) }
+            ?: message.contact?.let { MessageFormat.contact(this, it.name, it.phone) }
+            ?: message.location?.let { MessageFormat.location(this, it.title, it) }
             ?: ""
 
     // "🏷 Sticker 😂", and in data saver mode (no picture) my description: "🏷 Sticker 😂: cat laughing"
@@ -1996,6 +2134,20 @@ class ChatActivity : AppCompatActivity() {
             if (emoji.offset < 0 || end > line.length) continue
             val picture = customEmoji.drawable(emoji.id, null, null) ?: continue
             line.setSpan(emojiSpan(picture), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    // Links underlined in the accent color (opened from the message menu, no touch needed)
+    private fun addLinks(line: SpannableStringBuilder, message: Message) {
+        if (message.links.isEmpty() || message.text.isEmpty() || !line.endsWith(message.text)) return
+        val base = line.length - message.text.length
+        val accent = Themes.current(this).palette(this).accent
+        for (link in message.links) {
+            val start = base + link.offset
+            val end = start + link.length
+            if (link.offset < 0 || end > line.length) continue
+            line.setSpan(UnderlineSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            line.setSpan(ForegroundColorSpan(accent), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 
@@ -2064,7 +2216,9 @@ class ChatActivity : AppCompatActivity() {
             ?: message.sticker?.let(::stickerLine)
             ?: message.gif?.let { MessageFormat.gif(this) }
             ?: message.poll?.let { MessageFormat.poll(this, it, it.question) }
-            ?: if (message.service == "pin") MessageFormat.pinned(this) else null
+            ?: message.contact?.let { MessageFormat.contact(this, it.name, it.phone) }
+            ?: message.location?.let { MessageFormat.location(this, it.title, it) }
+            ?: if (message.service != null) serviceLine(message) else null
             ?: message.text.ifEmpty { getString(R.string.media) }
         return MessageFormat.snippet(text, SNIPPET_LENGTH)
     }
@@ -2085,12 +2239,12 @@ class ChatActivity : AppCompatActivity() {
         private const val PAGE_SIZE = 20
         private const val RUN_GAP_MS = 10 * 60 * 1000L  // a longer pause starts a new run (the name again)
         private const val BUBBLE_TIME_SIZE = 0.8f
-        private const val MEDIA_ACTIONS = 10  // the first MAIN_ACTIONS are the media's own actions
+        private const val MEDIA_ACTIONS = 13  // the first MAIN_ACTIONS are the media's own actions
         // The message menu's short list, in this order (when they apply); the rest is under "More…"
         private val MAIN_ACTIONS = listOf(
             R.string.action_view_photo, R.string.action_play_video, R.string.action_play_round, R.string.action_play,
             R.string.action_stop, R.string.action_open_file, R.string.action_call_back, R.string.action_view_sticker, R.string.action_play_gif,
-            R.string.action_open_poll, R.string.action_reply, R.string.action_edit, R.string.action_forward,
+            R.string.action_open_poll, R.string.action_open_contact, R.string.action_open_map, R.string.action_open_link, R.string.action_reply, R.string.action_edit, R.string.action_forward,
         )
         private const val OLDER_ROW = -1  // "Load older messages…"
         private const val DAY_ROW = -2  // a day separator
@@ -2100,6 +2254,7 @@ class ChatActivity : AppCompatActivity() {
         private const val REPEAT_ACTION_MS = 4500L  // Telegram forgets an action after about 6 s
         private const val SEARCH_STEP = 100  // a found message: up to 1000 messages back
         private const val EXTRA_GO_TO = "go_to"
+        private const val EXTRA_PUBLIC = "public"
 
         // topic = null for an ordinary chat; otherwise one topic of a forum group
         // goTo: a message to highlight (found by search)
@@ -2111,6 +2266,7 @@ class ChatActivity : AppCompatActivity() {
             val intent = Intent(context, ChatActivity::class.java)
             intent.putExtra(EXTRA_CHAT_ID, chat.id)
             intent.putExtra(EXTRA_CHAT_NAME, chat.name)
+            if (chat.public) intent.putExtra(EXTRA_PUBLIC, true)
             if (topic == null) {
                 intent.putExtra(EXTRA_TITLE, chat.name)
                 intent.putExtra(EXTRA_UNREAD, chat.unread)

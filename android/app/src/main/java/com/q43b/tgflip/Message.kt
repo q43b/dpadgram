@@ -12,8 +12,12 @@ import org.json.JSONObject
 // file = set for a file sent as a document (text is then the caption).
 // read = my message: true once the other person has read it (private chats), else null or false.
 // gif = set for a GIF, poll = set for a poll (since 1.9.0); pinned = the message is pinned;
-// service = "pin" for "X pinned a message" (replyToId is the pinned one), else null.
+// contact = a shared contact, location = a shared place (since 2.0);
+// service = the kind of a service line, else null: "pin" for "X pinned a message" (replyToId is the pinned
+// one), and since 2.0 joined, added, left, removed, created, title, photo, ... (MessageFormat.service);
+// action = its details.
 // customEmoji = where custom emoji sit in text (their plain emoji is in the text there).
+// links = what can be opened in the text (addresses, @usernames, mentions, emails; since 2.0).
 // reactions = people's reactions, in Telegram's order.
 // sender = who wrote it, only for other people's messages in groups; senderId = their user
 // id (null for channels posting into a group), for their profile or a private chat.
@@ -40,6 +44,10 @@ data class Message(
     val poll: PollInfo? = null,
     val pinned: Boolean = false,
     val service: String? = null,
+    val links: List<Link> = emptyList(),
+    val contact: ContactInfo? = null,
+    val location: LocationInfo? = null,
+    val action: ServiceAction? = null,
 ) {
     // Same keys as the server sends, so saved messages read back with fromJson
     fun toJson(): JSONObject = JSONObject()
@@ -62,6 +70,10 @@ data class Message(
         .put("poll", poll?.toJson() ?: JSONObject.NULL)
         .put("pinned", pinned)
         .put("service", service ?: JSONObject.NULL)
+        .put("links", Link.toJson(links))
+        .put("contact", contact?.toJson() ?: JSONObject.NULL)
+        .put("location", location?.toJson() ?: JSONObject.NULL)
+        .put("action", action?.toJson() ?: JSONObject.NULL)
 
     companion object {
         fun fromJson(json: JSONObject) = Message(
@@ -88,6 +100,10 @@ data class Message(
             poll = json.optJSONObject("poll")?.let(PollInfo::fromJson),
             pinned = json.optBoolean("pinned"),
             service = if (json.isNull("service")) null else json.getString("service"),
+            links = Link.listFromJson(json.optJSONArray("links")),
+            contact = json.optJSONObject("contact")?.let(ContactInfo::fromJson),
+            location = json.optJSONObject("location")?.let(LocationInfo::fromJson),
+            action = json.optJSONObject("action")?.let(ServiceAction::fromJson),
         )
     }
 }
@@ -166,6 +182,45 @@ data class GifInfo(val width: Int, val height: Int, val duration: Int, val size:
 
     companion object {
         fun fromJson(json: JSONObject) = GifInfo(json.optInt("w"), json.optInt("h"), json.optInt("duration"), json.optLong("size"))
+    }
+}
+
+// A service line's details: by = who did it (I did when the message is mine), users = the people added
+// or removed, title = a new name, duration = an ended video chat's seconds, text = a bot's own words
+data class ServiceAction(val by: String?, val users: List<String>, val title: String?, val duration: Int?, val text: String?) {
+    fun toJson(): JSONObject = JSONObject().put("by", by ?: JSONObject.NULL)
+        .put("users", org.json.JSONArray(users)).put("title", title ?: JSONObject.NULL)
+        .put("duration", duration ?: JSONObject.NULL).put("text", text ?: JSONObject.NULL)
+
+    companion object {
+        fun fromJson(json: JSONObject) = ServiceAction(
+            by = if (json.isNull("by")) null else json.getString("by"),
+            users = json.optJSONArray("users")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            title = if (json.isNull("title")) null else json.getString("title"),
+            duration = if (json.isNull("duration")) null else json.getInt("duration"),
+            text = if (json.isNull("text")) null else json.getString("text"),
+        )
+    }
+}
+
+// A shared contact: userId is set when the person is on Telegram (their profile opens), phone may be empty
+data class ContactInfo(val name: String, val phone: String, val userId: Long?) {
+    fun toJson(): JSONObject = JSONObject().put("name", name).put("phone", phone).put("user_id", userId ?: JSONObject.NULL)
+
+    companion object {
+        fun fromJson(json: JSONObject) = ContactInfo(json.optString("name"), json.optString("phone"),
+            if (json.isNull("user_id")) null else json.getLong("user_id"))
+    }
+}
+
+// A shared place: title and address for a venue (else empty); live = someone shares where they are now
+data class LocationInfo(val lat: Double, val lon: Double, val title: String, val address: String, val live: Boolean) {
+    fun toJson(): JSONObject = JSONObject().put("lat", lat).put("lon", lon).put("title", title)
+        .put("address", address).put("live", live)
+
+    companion object {
+        fun fromJson(json: JSONObject) = LocationInfo(json.optDouble("lat"), json.optDouble("lon"),
+            json.optString("title"), json.optString("address"), json.optBoolean("live"))
     }
 }
 
@@ -283,6 +338,26 @@ data class CustomEmoji(val offset: Int, val length: Int, val id: Long) {
             return List(json.length()) { i ->
                 val item = json.getJSONObject(i)
                 CustomEmoji(item.optInt("offset"), item.optInt("length"), item.optLong("id"))
+            }
+        }
+    }
+}
+
+// Something in a message's text that opens (2.0; offsets in the text like CustomEmoji). kind: "url" (value:
+// the address), "mention" (value: a username without @), "user" (value: the id of someone mentioned who
+// has no username), "email".
+data class Link(val offset: Int, val length: Int, val kind: String, val value: String) {
+    companion object {
+        fun toJson(list: List<Link>) = JSONArray().apply {
+            list.forEach { put(JSONObject().put("offset", it.offset).put("length", it.length).put("kind", it.kind).put("value", it.value)) }
+        }
+
+        // Missing (older servers and saved copies) = none
+        fun listFromJson(json: JSONArray?): List<Link> {
+            if (json == null) return emptyList()
+            return List(json.length()) { i ->
+                val item = json.getJSONObject(i)
+                Link(item.optInt("offset"), item.optInt("length"), item.optString("kind"), item.optString("value"))
             }
         }
     }

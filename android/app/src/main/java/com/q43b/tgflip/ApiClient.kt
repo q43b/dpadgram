@@ -94,8 +94,8 @@ class ApiClient(baseUrl: String?, val token: String) : Backend {
     }
 
     // The functions below block until the server answers, so call them from a background thread.
-    override fun getChats(limit: Int): List<Chat> {
-        val json = JSONArray(call(Request.Builder().url(endpoint("/chats?limit=$limit"))))
+    override fun getChats(limit: Int, archived: Boolean): List<Chat> {
+        val json = JSONArray(call(Request.Builder().url(endpoint("/chats?limit=$limit" + if (archived) "&archived=true" else ""))))
         return List(json.length()) { i -> Chat.fromJson(json.getJSONObject(i)) }
     }
 
@@ -485,6 +485,27 @@ class ApiClient(baseUrl: String?, val token: String) : Backend {
         call(Request.Builder().url(endpoint("/pin")).post(body.toString().toRequestBody(JSON)))
     }
 
+    override fun setArchived(chatId: Long, archived: Boolean) {
+        val body = JSONObject().put("chat_id", chatId).put("archived", archived)
+        call(Request.Builder().url(endpoint("/archive")).post(body.toString().toRequestBody(JSON)))
+    }
+
+    override fun getDraft(chatId: Long, topicId: Long?): String? {
+        val json = JSONObject(call(Request.Builder().url(endpoint("/draft/$chatId") + topicParam(topicId, "?"))))
+        return if (json.isNull("text")) null else json.getString("text").takeIf { it.isNotEmpty() }
+    }
+
+    override fun saveDraft(chatId: Long, topicId: Long?, text: String) {
+        val body = JSONObject().put("chat_id", chatId).put("text", text)
+        topicId?.let { body.put("topic_id", it) }
+        call(Request.Builder().url(endpoint("/draft")).post(body.toString().toRequestBody(JSON)))
+    }
+
+    override fun muteChat(chatId: Long, seconds: Int) {
+        val body = JSONObject().put("chat_id", chatId).put("seconds", seconds)
+        call(Request.Builder().url(endpoint("/mute")).post(body.toString().toRequestBody(JSON)))
+    }
+
     override fun sendTyping(chatId: Long, topicId: Long?, action: String) {
         val body = JSONObject().put("chat_id", chatId).put("action", action)
         topicId?.let { body.put("topic_id", it) }
@@ -495,6 +516,51 @@ class ApiClient(baseUrl: String?, val token: String) : Backend {
         val url = endpoint("/search_chats?limit=$limit&q=") + URLEncoder.encode(query, "UTF-8")
         val json = JSONArray(call(Request.Builder().url(url)))
         return List(json.length()) { Chat.fromJson(json.getJSONObject(it)) }
+    }
+
+    override fun joinChat(chatId: Long) {
+        call(Request.Builder().url(endpoint("/join")).post(JSONObject().put("chat_id", chatId).toString().toRequestBody(JSON)))
+    }
+
+    override fun checkInvite(hash: String): Invite? {
+        val url = endpoint("/invite/") + URLEncoder.encode(hash, "UTF-8")
+        http.newCall(Request.Builder().url(url).header("x-token", token).build()).execute().use { response ->
+            if (response.code == 401) throw BadTokenException()
+            if (response.code == 404 || response.code == 400) return null
+            if (!response.isSuccessful) throw IOException("Server error ${response.code}")
+            return Invite.fromJson(JSONObject(response.body!!.string()))
+        }
+    }
+
+    override fun joinInvite(hash: String): Chat? {
+        val json = JSONObject(call(Request.Builder().url(endpoint("/join_invite"))
+            .post(JSONObject().put("hash", hash).toString().toRequestBody(JSON))))
+        return json.optJSONObject("chat")?.let(Chat::fromJson)
+    }
+
+    override fun leaveChat(chatId: Long) {
+        call(Request.Builder().url(endpoint("/leave")).post(JSONObject().put("chat_id", chatId).toString().toRequestBody(JSON)))
+    }
+
+    override fun setBlocked(userId: Long, blocked: Boolean) {
+        val body = JSONObject().put("user_id", userId).put("blocked", blocked)
+        call(Request.Builder().url(endpoint("/block")).post(body.toString().toRequestBody(JSON)))
+    }
+
+    override fun getContacts(): List<Chat> {
+        val json = JSONArray(call(Request.Builder().url(endpoint("/contacts"))))
+        return List(json.length()) { Chat.fromJson(json.getJSONObject(it)) }
+    }
+
+    override fun resolveUsername(username: String): Resolved? {
+        val url = endpoint("/resolve/") + URLEncoder.encode(username.removePrefix("@"), "UTF-8").replace("+", "%20")
+        http.newCall(Request.Builder().url(url).header("x-token", token).build()).execute().use { response ->
+            if (response.code == 401) throw BadTokenException()
+            if (response.code == 404) return null
+            if (!response.isSuccessful) throw IOException("Server error ${response.code}")
+            val json = JSONObject(response.body!!.string())
+            return Resolved(Chat.fromJson(json), json.optBoolean("user"))
+        }
     }
 
     override fun searchMessages(query: String, chatId: Long?, topicId: Long?, limit: Int): List<SearchHit> {

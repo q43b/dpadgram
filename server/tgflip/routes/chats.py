@@ -12,8 +12,9 @@ from telethon.tl import custom
 
 from tgflip.account import client
 from tgflip.api import api
-from tgflip.bodies import DeleteBody, EditBody, ForwardBody, PinBody, SendBody, TypingBody, VoteBody
-from tgflip.messages import GENERAL_TOPIC, status_json, call_of, custom_emoji_ids, file_of, message_json, poll_of, read_mark, read_outbox_max_id, custom_emoji_of, forget_forum_unread, forum_unread, get_forum_topics, image_of, is_edited, last_message_preview, learn_custom_emoji, photo_id_of, reactions_of, reply_of, reply_target, round_of, sender_id_of, sender_name, sticker_of, topic_messages, video_of, voice_of
+from tgflip.bodies import ArchiveBody, DeleteBody, DraftBody, EditBody, ForwardBody, MuteBody, PinBody, SendBody, TypingBody, VoteBody
+from tgflip.muting import is_muted, set_muted
+from tgflip.messages import GENERAL_TOPIC, draft_text, status_json, call_of, custom_emoji_ids, file_of, message_json, poll_of, read_mark, read_outbox_max_id, custom_emoji_of, forget_forum_unread, forum_unread, get_forum_topics, image_of, is_edited, last_message_preview, learn_custom_emoji, photo_id_of, reactions_of, reply_of, reply_target, round_of, sender_id_of, sender_name, sticker_of, topic_messages, video_of, voice_of
 from tgflip.telegram import bad_request, can_delete_others, get_telegram_config, is_cluster_error, recovering
 
 
@@ -26,6 +27,10 @@ async def chat_json(dialog):
         "forum": forum,
         "last": last_message_preview(dialog.message),
         "photo": photo_id_of(dialog.entity),
+        "muted": is_muted(dialog),
+        "draft": draft_text(getattr(dialog.dialog, "draft", None)),
+        "archived": getattr(dialog.dialog, "folder_id", None) == ARCHIVE_FOLDER,
+        "self": bool(getattr(dialog.entity, "is_self", False)),  # Saved Messages
     }
 
 
@@ -60,17 +65,31 @@ async def dialogs_by_ids(chat_ids):
     return sorted(dialogs, key=lambda d: d.date or oldest, reverse=True)
 
 
-# ids: comma-separated chat ids (an app folder); then only those chats, ignoring limit
+ARCHIVE_FOLDER = 1  # Telegram's archive; 0 is the main list
+
+
+# ids: comma-separated chat ids (an app folder); then only those chats, ignoring limit. archived (2.0): the
+# archive instead of the main list (before 2.0 the list had both mixed, as Telethon gives them by default)
 @api.get("/chats")
 @recovering
-async def get_chats(limit: int = 20, ids: Optional[str] = None):
+async def get_chats(limit: int = 20, ids: Optional[str] = None, archived: bool = False):
     if ids is not None:
         try:
             wanted = [int(i) for i in ids.split(",") if i.strip()]
         except ValueError:
             raise HTTPException(status_code=400, detail="ids must be comma-separated numbers")
         return [await chat_json(d) for d in await dialogs_by_ids(wanted)]
-    return [await chat_json(d) async for d in client.iter_dialogs(limit=limit)]
+    folder = ARCHIVE_FOLDER if archived else 0
+    return [await chat_json(d) async for d in client.iter_dialogs(limit=limit, folder=folder)]
+
+
+async def full_user(user):
+    """Telegram's full info on a person (2.0: their bio, whether I blocked them); one more request, best
+    effort (None when refused)."""
+    try:
+        return (await client(functions.users.GetFullUserRequest(user))).full_user
+    except errors.RPCError:
+        return None
 
 
 # A person's profile. username and phone are null when not set or hidden by their privacy
@@ -86,6 +105,7 @@ async def get_profile(user_id: int):
         bad_request(e)
     if not isinstance(user, types.User):
         raise HTTPException(status_code=404, detail="Not a person")
+    full = await full_user(user)
     # Collectible usernames come as a list; the first active one is the main one
     username = user.username or next((u.username for u in user.usernames or [] if u.active), None)
     return {
@@ -96,6 +116,8 @@ async def get_profile(user_id: int):
         "photo": photo_id_of(user),
         "bot": bool(user.bot),
         "status": status_json(user.status),  # since 2.0
+        "blocked": bool(full and full.blocked),  # since 2.0
+        "bio": (full.about or None) if full else None,  # since 2.0
     }
 
 
@@ -132,6 +154,9 @@ async def get_group(chat_id: int, members: int = 50):
         "photo": photo_id_of(entity),
         "channel": bool(getattr(entity, "broadcast", False)),
         "total": getattr(entity, "participants_count", None),
+        "username": getattr(entity, "username", None)
+        or next((u.username for u in getattr(entity, "usernames", None) or [] if u.active), None),  # since 2.0
+        "description": None,  # since 2.0
         "members": None,
         "partial": False,
     }
@@ -141,8 +166,14 @@ async def get_group(chat_id: int, members: int = 50):
         try:
             full = (await client(functions.channels.GetFullChannelRequest(entity))).full_chat
             info["total"] = full.participants_count
+            info["description"] = full.about or None
         except errors.RPCError as e:
             bad_request(e)
+    else:
+        try:
+            info["description"] = (await client(functions.messages.GetFullChatRequest(entity.id))).full_chat.about or None
+        except errors.RPCError:
+            pass
     limit = max(1, min(members, MAX_MEMBERS))
     try:
         found = await client.get_participants(entity, limit=limit)
@@ -393,3 +424,71 @@ async def forward(body: ForwardBody):
     except errors.RPCError as e:
         bad_request(e)
     return {"id": msg.id}
+
+
+# Mute a chat (2.0): seconds 0 = unmute, -1 = forever, else for that long. Telegram tells my other devices;
+# the app redraws its own list from this answer.
+@api.post("/mute")
+@recovering
+async def mute_chat(body: MuteBody):
+    try:
+        await set_muted(body.chat_id, body.seconds)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    except errors.RPCError as e:
+        bad_request(e)
+    return {"ok": True}
+
+
+# Drafts (2.0): what I left unsent in a chat or a topic, kept by Telegram for all my devices. General's
+# draft is the chat's own.
+def _topic(topic_id):
+    return topic_id if topic_id not in (None, GENERAL_TOPIC) else None
+
+
+@api.get("/draft/{chat_id}")
+@recovering
+async def get_draft(chat_id: int, topic_id: Optional[int] = None):
+    topic = _topic(topic_id)
+    try:
+        if topic is not None:
+            r = await client(functions.messages.GetForumTopicsByIDRequest(peer=chat_id, topics=[topic]))
+            found = [t for t in r.topics if isinstance(t, types.ForumTopic)]
+            return {"text": draft_text(found[0].draft) if found else None}
+        dialogs = await dialogs_by_ids([chat_id])
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    except errors.RPCError as e:
+        bad_request(e)
+    return {"text": draft_text(getattr(dialogs[0].dialog, "draft", None)) if dialogs else None}
+
+
+# Empty text clears the draft. Sending a message clears it on Telegram's side by itself.
+@api.post("/draft")
+@recovering
+async def save_draft(body: DraftBody):
+    topic = _topic(body.topic_id)
+    reply_to = types.InputReplyToMessage(reply_to_msg_id=topic, top_msg_id=topic) if topic is not None else None
+    try:
+        await client(functions.messages.SaveDraftRequest(peer=body.chat_id, message=body.text, reply_to=reply_to))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    except errors.RPCError as e:
+        bad_request(e)
+    return {"ok": True}
+
+
+# Archive a chat or take it back out (2.0). Telegram itself takes an unmuted chat out again when a message
+# comes there.
+@api.post("/archive")
+@recovering
+async def archive_chat(body: ArchiveBody):
+    try:
+        peer = await client.get_input_entity(body.chat_id)
+        await client(functions.folders.EditPeerFoldersRequest(folder_peers=[
+            types.InputFolderPeer(peer=peer, folder_id=ARCHIVE_FOLDER if body.archived else 0)]))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    except errors.RPCError as e:
+        bad_request(e)
+    return {"ok": True}

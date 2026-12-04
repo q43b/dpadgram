@@ -29,7 +29,7 @@ TOKEN = "mockgram-check-token"
 EXPECTED = ["chats", "chats by ids", "messages", "profile", "photo", "reactions allowed", "delete options", "group",
             "group messages", "topics", "topic messages", "image", "round", "sticker", "sticker pack of", "video",
             "voice", "sticker packs", "sticker set recent", "sticker set faved", "sticker set local", "sticker set first",
-            "search chats", "search messages", "search in a chat"]
+            "search chats", "search messages", "search in a chat", "resolve", "mute", "muted after mute", "unmute", "unmuted after unmute", "draft", "topic draft", "save draft", "draft in chats", "draft read back", "clear draft", "archived chats", "archive", "archived, not in main", "unarchive", "back in main", "contacts", "block", "blocked in profile", "unblock", "leave", "left, gone from chats", "join", "joined, back in chats"]
 
 
 def main():
@@ -62,7 +62,7 @@ def main():
                 print("The server didn't start:\n" + text[-1500:])
                 return 1
             check = subprocess.run([sys.executable, os.path.join(HERE, "check_server.py")], capture_output=True, text=True, cwd=SERVER,
-                                   env=dict(env, TGFLIP_TOKEN=TOKEN, TGFLIP_URL=f"http://127.0.0.1:{PORT}"), timeout=600,
+                                   env=dict(env, TGFLIP_WRITES="1", TGFLIP_TOKEN=TOKEN, TGFLIP_URL=f"http://127.0.0.1:{PORT}"), timeout=600,
                                    stdin=subprocess.DEVNULL)
         finally:
             server.terminate()
@@ -78,7 +78,7 @@ def main():
         # Windows' event loop sometimes logs these when the checking client closes a socket abruptly
         errors = [e for e in errors if "WinError 10054" not in e and "_call_connection_lost" not in e]
         print(f"scene {scene}: {len(lines)} checks printed")
-        for name in ("search chats", "search messages", "search in a chat"):
+        for name in ("search chats", "search messages", "search in a chat", "resolve", "muted after mute", "unmuted after unmute", "draft in chats", "draft read back", "archived, not in main", "back in main", "contacts", "blocked in profile", "left, gone from chats", "joined, back in chats"):
             print(f"  {name}: {lines.get(name, 'missing')}")
         print("not answered with 200:", missing or "none")
         print("requests the made-up Telegram doesn't know:", unknown or "none")
