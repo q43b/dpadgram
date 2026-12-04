@@ -1,36 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dev builds only: the TDLib test screen (2.0 spike). Exported so the PC can hand it api_id, api_hash
-     and a proxy over adb. -->
+<!-- Dev builds only: voice calls (docs/calls-plan.md; CallFeature.kt) and the TDLib test screen (2.0 spike,
+     exported so the PC can hand it api_id, api_hash and a proxy over adb). Direct mode itself is in main. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Notifications (docs/notifications-plan.md): staying connected with no screen open -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Calls (docs/calls-plan.md): a ringing call's screen over the lock screen or another app -->
+    <!-- Calls: a ringing call's screen over the lock screen or another app -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- and its voice: call audio mode and speaker, and the microphone with the screen off -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <application>
-        <receiver
-            android:name="com.q43b.tgflip.BootReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-        <service
-            android:name="com.q43b.tgflip.ConnectionService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps a Telegram connection open for message notifications on phones without Google push" />
-        </service>
         <activity
             android:name="com.q43b.tgflip.TdlibSpikeActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"
@@ -45,11 +22,6 @@
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
-            android:exported="false" />
-        <!-- Direct mode's settings and login (2.0, dev builds until it ships) -->
-        <activity
-            android:name="com.q43b.tgflip.DirectSetupActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation"
             android:exported="false" />
     </application>
 </manifest>

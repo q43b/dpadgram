@@ -32,7 +32,7 @@ Home PC: FastAPI + Telethon (packaged Windows server, optional modules)
    v
 Telegram
 
-Direct mode (2.0, dev builds): the app talks to Telegram itself through TDLib,
+Direct mode (since 2.0): the app talks to Telegram itself through TDLib,
 via an MTProto/SOCKS5 proxy or the built-in tg-ws-proxy (Cloudflare relays).
 ```
 
@@ -70,13 +70,13 @@ via an MTProto/SOCKS5 proxy or the built-in tg-ws-proxy (Cloudflare relays).
 - [x] 11. Media: photos, videos, voice, stickers, reactions, files, GIFs, polls, pins (0.1.0-beta to 1.9.0)
 - [x] 12. Several accounts, Maintenance mode, server modules, self-update ("Almost Liquid", 1.0.0 "Melted")
 - [x] 13. Themes, Under the hood, the account switcher (1.2.0 to 1.5.0)
-- [ ] 14. 2.0: Direct mode, the new chat screen, Slate, keypad-shaped menus (in dev builds), a new app icon, then the release
+- [x] 14. 2.0 "Plasma": Direct mode, the new chat screen, Slate, keypad-shaped menus, a new app icon, the Settings rework
 - [ ] 15. A redesigned message menu
 - [ ] 16. Move the server to the old laptop (24/7)
 
 ## Current status
 
-Released: app and server 1.9.1 "Melted". In the dev builds: 2.0, with Direct mode working on the flip phone over MTS mobile data (since 2026-12-03), the new chat screen, the Slate theme and 3×3 menus. Left before the release: the new app icon.
+2.0.0 "Plasma" is ready to release (app and server): Direct mode in every build, the new chat screen, Slate, 3×3 menus, Settings with an account list, saved proxies. Voice calls stay in the dev build (offered next to the release), since their sound can't be tested from Russia.
 
 ## Decisions log
 
@@ -88,6 +88,7 @@ Released: app and server 1.9.1 "Melted". In the dev builds: 2.0, with Direct mod
 - 2026-11: Logging moved out of the server into an optional module (1.8.0)
 - 2026-11-27: Direct mode (TDLib in the app) and a built-in tg-ws-proxy for 2.0
 - 2026-12-03: Get through MTS mobile filtering with a split TLS hello and a borrowed Cloudflare address
+- 2026-12-04: 2.0 ships Direct mode in the release build; voice calls only in the dev build, attached to the release
 
 ## Notes / decisions log
 

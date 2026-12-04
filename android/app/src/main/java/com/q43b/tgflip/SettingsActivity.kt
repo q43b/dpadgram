@@ -14,7 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
-// The settings screen: the setting groups (since 2.0: Account and connection, Look, Chats, Stickers,
+// The settings screen: the setting groups (since 2.0: Accounts, Look, Chats, Stickers,
 // Storage, This phone), numbered, each with a line saying what is set in it; OK or its number key opens
 // the group's own screen (SettingsGroupActivity).
 // Opened with Right from the chat list, like swiping open the official app's side menu;

@@ -161,8 +161,9 @@ object TdlibNotifications {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOngoing(true)
-            // The call screen (Calls, CallActivity): over the lock screen or another app, and on a tap
-            .setFullScreenIntent(callScreen(c, id), true)
+            // Dev builds: the call screen (CallFeature) over the lock screen or another app, and on a tap.
+            // Release builds have no calls: a tap opens the app, which says to answer on another device.
+            .apply { if (CallFeatures.available != null) setFullScreenIntent(callScreen(c, id), true) }
             .setContentIntent(callScreen(c, id))
             .build()
         runCatching { manager.notify(id, notification) }
@@ -170,7 +171,7 @@ object TdlibNotifications {
     }
 
     private fun callScreen(c: Context, id: Int): PendingIntent = PendingIntent.getActivity(c, id,
-        CallActivity.intent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        (CallFeatures.available?.screen(c) ?: Intent(c, MainActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     private fun missed(c: Context, call: TdApi.Call) {
         val name = TdlibJson.userName(TdlibJson.users[call.userId]).ifEmpty { c.getString(R.string.someone) }

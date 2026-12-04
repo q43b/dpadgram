@@ -32,6 +32,7 @@ object TdlibLive {
     val forumUnread = ConcurrentHashMap<Long, Pair<Long, Int>>()
     private val topicDrafts = ConcurrentHashMap<String, String>()  // "chat:topic" -> its draft, to tell changes
     private val topicRead = ConcurrentHashMap<String, Long>()  // "chat:topic" -> last read incoming message
+    private val ringingCalls = ConcurrentHashMap.newKeySet<Int>()  // release builds: calls ringing now
 
     fun clear() {
         forumUnread.clear()
@@ -181,9 +182,21 @@ object TdlibLive {
                     broadcast(JSONObject().put("type", "read").put("chat_id", update.chatId))
                 }
             }
-            // Calls: unlike the server (live.py on_phone_call), no call_ringing/call_ended events here.
-            // A Direct account has its own call screen (Calls, CallActivity), so the in-app
-            // "answer on another device" alert (IncomingCallAlert) isn't needed.
+            // Calls: dev builds have their own call screen (CallFeature). Release builds have none, so a
+            // ringing call becomes the server's call_ringing/call_ended events (live.py on_phone_call),
+            // and the in-app alert says to answer on another device (IncomingCallAlert).
+            is TdApi.UpdateCall -> if (CallFeatures.available == null) {
+                val call = update.call
+                if (!call.isOutgoing && call.state is TdApi.CallStatePending) {
+                    if (ringingCalls.add(call.id)) {
+                        broadcast(JSONObject().put("type", "call_ringing").put("call_id", call.id.toLong())
+                            .put("chat_id", call.userId).put("video", call.isVideo)
+                            .put("name", TdlibJson.userName(TdlibJson.users[call.userId])))
+                    }
+                } else if (ringingCalls.remove(call.id)) {
+                    broadcast(JSONObject().put("type", "call_ended").put("call_id", call.id.toLong()))
+                }
+            }
             // TDLib also "deletes" messages it only forgets from its cache; those aren't news
             is TdApi.UpdateDeleteMessages -> if (update.isPermanent && !update.fromCache) {
                 broadcast(JSONObject().put("type", "deleted").put("chat_id", update.chatId)

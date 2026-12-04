@@ -7,6 +7,13 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Recording voice messages; asked for the first time one is recorded -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Direct mode's notifications (docs/notifications-plan.md): staying connected with no screen open -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <application
         android:name=".TGFlipApp"
         android:allowBackup="true"
@@ -106,6 +113,28 @@
             android:exported="false" />
         <activity
             android:name=".SettingsGroupActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:exported="false" />
+        <!-- Direct mode (2.0): notifications keep the connection after boot and updates -->
+        <receiver
+            android:name="com.q43b.tgflip.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name="com.q43b.tgflip.ConnectionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a Telegram connection open for message notifications on phones without Google push" />
+        </service>
+        <!-- Direct mode's settings and login -->
+        <activity
+            android:name="com.q43b.tgflip.DirectSetupActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:exported="false" />
     </application>

@@ -6,43 +6,52 @@ import android.widget.EditText
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
-// Settings > Network > Account: switch between the accounts saved on this phone (Profiles), add
-// one, rename or remove the current one. Switching starts the app over at the chat list, since
+// The accounts saved on this phone (Profiles), as Settings > 1 Accounts shows them (since 2.0, the
+// Settings rework): one row per account (OK on another one switches to it, OK on the current one opens
+// its own screen: SettingsGroupActivity's account screen for a Server account, DirectSetupActivity for
+// a Direct one), then "+ Add an account…". Switching starts the app over at the chat list, since
 // screens hold the old account's chats, photos and live connection in memory.
 object AccountMenu {
-    fun show(activity: AppCompatActivity, onChanged: () -> Unit) {
-        val profiles = Profiles.list(activity)
+    // "● main · Direct" / "○ Home PC · Server (Wi-Fi)"
+    fun rows(activity: AppCompatActivity, onChanged: () -> Unit): List<SettingRow> {
         val current = Profiles.currentId(activity)
-        val items = profiles.map {
-            (if (it.id == current) "● " else "○ ") + it.name + if (it.direct) activity.getString(R.string.account_direct_mark) else ""
-        } +
-            activity.getString(R.string.account_add) +
-            activity.getString(R.string.account_rename) +
-            (if (current != Profiles.MAIN) listOf(activity.getString(R.string.account_remove)) else emptyList())
-        MessageMenu.choose(activity, activity.getString(R.string.account_title), items) { which ->
-            when {
-                which < profiles.size -> if (profiles[which].id != current) switchTo(activity, profiles[which].id)
-                which == profiles.size -> askName(activity, R.string.account_add_title, "") { name ->
-                    // The new account has no token (or Telegram login) yet: the chat list asks for it on its own
-                    if (DirectModes.available == null) switchTo(activity, Profiles.add(activity, name).id)
-                    else askKind(activity) { direct -> switchTo(activity, Profiles.add(activity, name, direct).id) }
-                }
-                which == profiles.size + 1 -> askName(activity, R.string.account_rename_title, Profiles.current(activity).name) { name ->
-                    Profiles.rename(activity, current, name)
-                    onChanged()
-                }
-                else -> confirmRemove(activity, current)
+        val accounts = Profiles.list(activity).map { p ->
+            val how = if (p.direct) activity.getString(R.string.account_kind_direct_short)
+            else activity.getString(R.string.account_kind_server_short,
+                activity.getString(ServerSettings(activity).getMode().shortLabel))
+            val mark = if (p.id == current) "● " else "○ "
+            SettingRow("$mark${p.name} · $how") {
+                if (p.id == current) openCurrent(activity) else switchTo(activity, p.id)
+            }
+        }
+        return accounts + SettingRow(activity.getString(R.string.account_add)) { add(activity) }
+    }
+
+    // The current account's own settings
+    fun openCurrent(activity: AppCompatActivity) {
+        if (Profiles.current(activity).direct) DirectModes.available?.openSetup(activity)
+        else SettingsGroupActivity.startAccount(activity)
+    }
+
+    // A name, then how it reaches Telegram; the new account then sets itself up (Direct: its setup
+    // screen opens; Server: the chat list asks for the server's address and token)
+    private fun add(activity: AppCompatActivity) {
+        askName(activity, R.string.account_add_title, "") { name ->
+            val kinds = listOf(activity.getString(R.string.account_kind_direct), activity.getString(R.string.account_kind_server))
+            MessageMenu.choose(activity, activity.getString(R.string.account_kind_title), kinds) { which ->
+                switchTo(activity, Profiles.add(activity, name, direct = which == 0).id)
             }
         }
     }
 
-    // Dev builds until 2.0: through a TG Flip server, or straight to Telegram (Direct mode)
-    private fun askKind(activity: AppCompatActivity, onKind: (Boolean) -> Unit) {
-        val kinds = listOf(activity.getString(R.string.account_kind_server), activity.getString(R.string.account_kind_direct))
-        MessageMenu.choose(activity, activity.getString(R.string.account_kind_title), kinds) { onKind(it == 1) }
+    fun rename(activity: AppCompatActivity, onChanged: () -> Unit) {
+        askName(activity, R.string.account_rename_title, Profiles.current(activity).name) { name ->
+            Profiles.rename(activity, Profiles.currentId(activity), name)
+            onChanged()
+        }
     }
 
-    private fun switchTo(activity: AppCompatActivity, id: String) {
+    fun switchTo(activity: AppCompatActivity, id: String) {
         Profiles.switchTo(activity, id)
         BackgroundConnection.apply(activity)  // follows the new account (stops for a Server one)
         activity.startActivity(
@@ -51,11 +60,17 @@ object AccountMenu {
         )
     }
 
-    private fun confirmRemove(activity: AppCompatActivity, id: String) {
+    // The current account, never main (there is always one account)
+    fun canRemove(activity: AppCompatActivity) = Profiles.currentId(activity) != Profiles.MAIN
+
+    fun confirmRemove(activity: AppCompatActivity) {
+        val profile = Profiles.current(activity)
+        if (profile.id == Profiles.MAIN) return
         AlertDialog.Builder(activity)
-            .setMessage(activity.getString(R.string.account_remove_ask, Profiles.current(activity).name))
+            .setMessage(activity.getString(if (profile.direct) R.string.account_remove_ask_direct else R.string.account_remove_ask,
+                profile.name))
             .setPositiveButton(R.string.account_remove_yes) { _, _ ->
-                Profiles.remove(activity, id)
+                Profiles.remove(activity, profile.id)
                 switchTo(activity, Profiles.MAIN)
             }
             .setNegativeButton(android.R.string.cancel, null)

@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Direct mode (2.0, dev builds until it ships): its settings and login screen -->
 <resources>
-    <string name="direct_title">Direct mode · %1$s</string>
     <string name="direct_row_status">Status: %1$s</string>
     <string name="direct_row_connection">Connection: %1$s</string>
-    <string name="direct_status_needs_api">set api_id and api_hash below</string>
+    <string name="direct_status_needs_api">fill in api_id and api_hash above</string>
     <string name="direct_status_stopped">not running</string>
     <string name="direct_status_starting">starting…</string>
     <string name="direct_status_logged_out">not logged in</string>
@@ -42,10 +41,19 @@
     <string name="direct_row_proxy">Proxy: %1$s</string>
     <string name="direct_proxy_title">Proxy</string>
     <string name="direct_proxy_none">none</string>
+    <string name="direct_row_proxy_hint">Proxy: none (choose one if Telegram is blocked where you are)</string>
+    <string name="direct_proxy_use">Use it</string>
+    <string name="direct_proxy_ws_dcs_title">Built-in proxy: data centers</string>
+    <string name="direct_proxy_ws_dcs_message">Only if photos or videos don\'t load: write 4:149.154.167.220 here, or leave it empty for the default.</string>
+    <string name="direct_proxy_none_long">No proxy (straight to Telegram)</string>
+    <string name="direct_proxy_add_mtproto">+ Add an MTProto proxy…</string>
+    <string name="direct_proxy_add_socks5">+ Add a SOCKS5 proxy…</string>
+    <string name="direct_proxy_edit">✎ Edit</string>
+    <string name="direct_proxy_remove">✕ Remove</string>
     <string name="direct_proxy_mtproto">MTProto proxy</string>
     <string name="direct_proxy_socks5">SOCKS5 proxy</string>
     <string name="direct_proxy_ws">tg-ws-proxy (built in)</string>
-    <string name="direct_proxy_ws_message">The app runs a small proxy of its own that carries Telegram through Telegram\'s web servers, so it looks like ordinary web browsing. There is nothing to fill in and no proxy server to find.\n\nGood to know:\n• It is experimental and may be slower than a regular proxy.\n• If that way is blocked, it tries public relays run by other people (on Cloudflare), then a direct connection. Your messages stay encrypted on the way either way.\n• If photos or videos don\'t load, write only 4:149.154.167.220 below, or leave it empty.\n\nBased on tg-ws-proxy by Flowseal and its Android port by ihtfw (MIT license).</string>
+    <string name="direct_proxy_ws_message">The app runs a small proxy of its own that carries Telegram through Telegram\'s web servers, so it looks like ordinary web browsing. There is nothing to fill in and no proxy server to find.\n\nGood to know:\n• It is experimental and may be slower than a regular proxy.\n• If that way is blocked, it tries public relays run by other people (on Cloudflare), then a direct connection. Your messages stay encrypted on the way either way.\n• If photos or videos don\'t load: choose it again in the proxy list to set its data centers.\n\nBased on tg-ws-proxy by Flowseal and its Android port by ihtfw (MIT license).</string>
     <string name="direct_proxy_ws_hint">Data centers (optional), e.g. 2:149.154.167.220, 4:149.154.167.220</string>
     <string name="direct_proxy_ws_bad">Not a valid list: %1$s</string>
     <string name="direct_proxy_server_hint">Server (or a whole tg://proxy link)</string>
@@ -60,11 +68,15 @@
     <string name="direct_media_no_sd">No SD card found</string>
     <string name="direct_refused">Telegram: %1$s</string>
     <string name="direct_login_how">Log in</string>
-    <string name="direct_login_qr">Show a QR code (scan it with Telegram on another phone)</string>
-    <string name="direct_login_phone">Enter my phone number</string>
+    <string name="direct_login_qr">Show a QR code (recommended): scan it with Telegram on another phone or computer</string>
+    <string name="direct_login_phone">Enter my phone number (Telegram often holds the code back from apps like this one)</string>
     <string name="direct_phone_title">Phone number, with the country code</string>
     <string name="direct_qr_hint">On another phone: Telegram › Settings › Devices › Link Desktop Device, then scan this.</string>
     <string name="direct_qr_cancel">Cancel</string>
+    <string name="direct_code_title">Login code</string>
+    <string name="direct_code_missing">No code after a minute? Telegram often holds these codes back from apps like this one. Use a QR code instead: scan it with Telegram on your other device (Settings › Devices › Link Desktop Device).</string>
+    <string name="direct_use_qr">QR code</string>
+    <string name="direct_use_qr_row">▦ Log in with a QR code instead</string>
     <string name="direct_code_telegram">Code sent to your Telegram on another device</string>
     <string name="direct_code_sms">Code sent by SMS to %1$s</string>
     <string name="direct_code_call">Code coming by a call to %1$s</string>
@@ -95,16 +107,16 @@
     <string name="notifications_call">☎ Missed call</string>
 
     <!-- Calls (CallActivity, Calls) -->
-    <string name="call_incoming">☎ Incoming call</string>
+    <string name="call_screen_incoming">☎ Incoming call</string>
     <string name="call_calling">Calling…</string>
     <string name="call_ringing">Ringing…</string>
     <string name="call_exchanging_keys">Exchanging encryption keys…</string>
     <string name="call_ending">Ending the call…</string>
     <string name="call_ended">Call ended</string>
-    <string name="call_declined">Call declined</string>
+    <string name="call_screen_declined">Call declined</string>
     <string name="call_you_declined">You declined the call</string>
     <string name="call_no_answer">No answer</string>
-    <string name="call_missed">Missed call</string>
+    <string name="call_screen_missed">Missed call</string>
     <string name="call_disconnected">The connection was lost</string>
     <string name="call_failed">The call failed: %1$s</string>
     <string name="call_decline">Decline</string>

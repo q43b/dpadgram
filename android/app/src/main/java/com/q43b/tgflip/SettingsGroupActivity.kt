@@ -27,8 +27,8 @@ import java.io.IOException
 // One row of a settings group: what it shows, and what OK on it does
 class SettingRow(val label: String, val open: () -> Unit)
 
-// One group of Settings on its own screen: Network, Appearance, Media and Cache, QoL
-// (quality of life: quick phrases), Advanced.
+// One group of Settings on its own screen (Accounts, Look, Chats, Stickers, Storage, This phone), and
+// the current Server account's own screen (startAccount).
 // Rows are rebuilt after every change (refresh) and when the screen is shown again.
 // Choosing between several values (a mode, a theme, a limit) still opens a short list.
 // Left or Back goes back to Settings. New settings: add a row to their group's rows.
@@ -51,6 +51,7 @@ class SettingsGroupActivity : AppCompatActivity() {
     private var cacheBytes = 0L  // the media cache's size, for "Clear media cache (size)"
     private var stickerBytes = 0L  // the sticker cache's, while it is separate
     private var serverThemes = false  // Appearance: the server's modules provide themes
+    private var accountScreen = false  // the current Server account's own screen (OK on it in Accounts)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,8 +63,10 @@ class SettingsGroupActivity : AppCompatActivity() {
             insets
         }
         group = Group.entries[intent.getIntExtra(EXTRA_GROUP, 0)]
+        accountScreen = intent.getBooleanExtra(EXTRA_ACCOUNT, false)
         settings = ServerSettings(this)
-        findViewById<TextView>(R.id.group_title).setText(group.title)
+        findViewById<TextView>(R.id.group_title).text =
+            if (accountScreen) Profiles.current(this).name else getString(group.title)
         val list = findViewById<ListView>(R.id.group_list)
         adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
         list.adapter = adapter
@@ -110,7 +113,7 @@ class SettingsGroupActivity : AppCompatActivity() {
 
     private fun showRows() {
         rows = when (group) {
-            Group.ACCOUNT -> networkRows()
+            Group.ACCOUNT -> if (accountScreen) serverAccountRows() else AccountMenu.rows(this, ::refresh)
             Group.LOOK -> appearanceRows()
             Group.CHATS -> qolRows()
             Group.STICKERS -> stickerRows()
@@ -121,38 +124,37 @@ class SettingsGroupActivity : AppCompatActivity() {
         adapter.addAll(rows.map { it.label })
     }
 
-    // Which connection mode is active, then each mode's server. The chat list reconnects
-    // with new server values when shown again.
-    private fun networkRows(): List<SettingRow> {
-        val modes = ConnectionMode.entries
-        val mode = SettingRow(getString(R.string.setting_mode, getString(settings.getMode().label))) {
-            MessageMenu.choose(this, getString(R.string.group_account_title), modes.map { getString(it.label) }) {
-                val chosen = modes[it]
-                settings.saveMode(chosen)
-                saved()
-                // A mode without an address cannot connect yet: ask for it now (Cancel keeps it unset)
-                if (settings.getAddress(chosen) == null) {
-                    ServerSettingsDialog.show(this, settings, chosen, cancelable = true) { saved() }
+    // A Server account's own screen: its name, its server (address and token, for the way the phone
+    // reaches it now), that way (home Wi-Fi, a VPN, the internet; each remembers its own address), and
+    // removing it. The chat list reconnects with new server values when shown again.
+    private fun serverAccountRows(): List<SettingRow> {
+        val mode = settings.getMode()
+        val server = settings.getAddress(mode)?.toHttpUrlOrNull()?.let { "${it.host}:${it.port}" }
+        val token = getString(if (settings.getToken().isNullOrEmpty()) R.string.account_token_missing else R.string.account_token_set)
+        return listOfNotNull(
+            SettingRow(getString(R.string.account_name_row, Profiles.current(this).name)) {
+                AccountMenu.rename(this) {
+                    findViewById<TextView>(R.id.group_title).text = Profiles.current(this).name
+                    saved()
                 }
-            }
-        }
-        val servers = modes.map { m ->
-            // The address without "http(s)://", as host:port
-            val server = settings.getAddress(m)?.toHttpUrlOrNull()?.let { "${it.host}:${it.port}" }
-            SettingRow(getString(R.string.setting_server, getString(m.label), server ?: getString(R.string.not_set))) {
-                ServerSettingsDialog.show(this, settings, m, cancelable = true) { saved() }
-            }
-        }
-        // Which saved account the app talks as; its own token, addresses, chats and folders
-        val account = SettingRow(getString(R.string.setting_account, Profiles.current(this).name)) {
-            AccountMenu.show(this) { saved() }
-        }
-        // A Direct mode account has no server: its own settings (api_id, proxy, login) instead
-        val direct = DirectModes.available
-        if (direct != null && Profiles.current(this).direct) {
-            return listOf(account, SettingRow(getString(R.string.setting_direct)) { direct.openSetup(this) })
-        }
-        return listOf(account, mode) + servers
+            },
+            SettingRow(getString(R.string.account_server_row, server ?: getString(R.string.not_set), token)) {
+                ServerSettingsDialog.show(this, settings, mode, cancelable = true) { saved() }
+            },
+            SettingRow(getString(R.string.account_reach_row, getString(mode.label))) {
+                val modes = ConnectionMode.entries
+                MessageMenu.choose(this, getString(R.string.account_reach_title), modes.map { getString(it.label) }) {
+                    val chosen = modes[it]
+                    settings.saveMode(chosen)
+                    saved()
+                    // A way without an address cannot connect yet: ask for it now (Cancel keeps it unset)
+                    if (settings.getAddress(chosen) == null) {
+                        ServerSettingsDialog.show(this, settings, chosen, cancelable = true) { saved() }
+                    }
+                }
+            },
+            if (AccountMenu.canRemove(this)) SettingRow(getString(R.string.account_remove)) { AccountMenu.confirmRemove(this) } else null,
+        )
     }
 
     // The theme (docs/themes-plan.md), light or dark, the UI size, and the server's themes
@@ -193,6 +195,7 @@ class SettingsGroupActivity : AppCompatActivity() {
                     }
                 }
             },
+        ) + listOfNotNull(fromServer.takeIf { serverThemes }) + listOf(
             // Moe mode (docs/moe-mode-plan.md): a picture from the pool behind every screen, with any theme.
             // On with nothing to show (an empty pool, or every picture hidden) opens the pool.
             SettingRow(getString(R.string.setting_moe_mode, onOff(MoeMode.isOn(this)))) {
@@ -205,7 +208,7 @@ class SettingsGroupActivity : AppCompatActivity() {
             SettingRow(getString(R.string.setting_moe_pictures, MoePool.count(this))) {
                 startActivity(Intent(this, MoePicturesActivity::class.java))
             },
-        ) + listOfNotNull(fromServer.takeIf { serverThemes })
+        )
     }
 
     // Custom UI size: a whole percent within Themes.UI_SIZE_RANGE; anything else changes nothing
@@ -307,11 +310,15 @@ class SettingsGroupActivity : AppCompatActivity() {
         }
     }
 
-    // Things that save keypresses: quick phrases for now
+    // How chats behave: notifications (Direct accounts), what others see of me (Quiet reading), and
+    // quick phrases for slow keypad typing
     private fun qolRows() = listOfNotNull(
-        SettingRow(getString(R.string.setting_quick_phrases, QuickPhrases(this).load().size)) {
-            QuickPhrasesEditor.show(this, ::refresh)
-        },
+        if (BackgroundConnection.available) SettingRow(getString(R.string.setting_notifications, onOff(BackgroundConnection.isOn(this)))) {
+            if (BackgroundConnection.isOn(this)) {
+                BackgroundConnection.save(this, false)
+                refresh()
+            } else askNotifications()
+        } else null,
         // Quiet reading (2.0, QuietReading.kt): says what it does when switched on
         SettingRow(getString(R.string.setting_quiet_reading, onOff(QuietReading.isOn(this)))) {
             val on = !QuietReading.isOn(this)
@@ -319,12 +326,9 @@ class SettingsGroupActivity : AppCompatActivity() {
             Toast.makeText(this, if (on) R.string.quiet_reading_on else R.string.quiet_reading_off, Toast.LENGTH_LONG).show()
             refresh()
         },
-        if (BackgroundConnection.available) SettingRow(getString(R.string.setting_notifications, onOff(BackgroundConnection.isOn(this)))) {
-            if (BackgroundConnection.isOn(this)) {
-                BackgroundConnection.save(this, false)
-                refresh()
-            } else askNotifications()
-        } else null,
+        SettingRow(getString(R.string.setting_quick_phrases, QuickPhrases(this).load().size)) {
+            QuickPhrasesEditor.show(this, ::refresh)
+        },
     )
 
     // Without it, Android's battery saving (Doze) holds back the connection's wake-ups and network on
@@ -357,13 +361,14 @@ class SettingsGroupActivity : AppCompatActivity() {
 
     // Settings for this phone's limits: the voice format for older Android, and whether the
     // phone shows soft key labels itself. OK switches a row on and off.
-    private fun advancedRows() = listOf(
-        SettingRow(getString(R.string.setting_voice_compatible, onOff(VoiceFormat.isCompatible(this)))) {
+    private fun advancedRows() = listOfNotNull(
+        // Only where it matters: Android 10+ plays Telegram's voice messages as they are
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) SettingRow(getString(R.string.setting_voice_compatible, onOff(VoiceFormat.isCompatible(this)))) {
             VoiceFormat.saveCompatible(this, !VoiceFormat.isCompatible(this))
             val note = if (VoiceFormat.isCompatible(this)) R.string.voice_compatible_on else R.string.saved
             Toast.makeText(this, note, Toast.LENGTH_LONG).show()
             refresh()
-        },
+        } else null,
         // Open screens pick it up when shown again
         SettingRow(getString(R.string.setting_feature_phone, onOff(SoftKeySetting.isOn(this)))) {
             SoftKeySetting.save(this, !SoftKeySetting.isOn(this))
@@ -413,6 +418,11 @@ class SettingsGroupActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_GROUP = "group"
+        private const val EXTRA_ACCOUNT = "account"
+
+        // The current Server account's own screen
+        fun startAccount(activity: Activity) = activity.startActivity(
+            intentFor(activity, Group.ACCOUNT).putExtra(EXTRA_ACCOUNT, true))
 
         fun start(activity: Activity, group: Group) = activity.startActivity(intentFor(activity, group))
 

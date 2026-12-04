@@ -27,10 +27,11 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.launch
 import org.drinkless.tdlib.TdApi
 
-// A Direct mode account's settings and login (2.0 step 3; dev builds until 2.0): Settings > Network >
-// "Direct mode settings and login…", and opened by the chat list while the account isn't logged in.
-// Rows: status, then the user's own api_id and api_hash (my.telegram.org), the proxy, where media goes,
-// and Log in / Log out. Logging in follows TDLib: "Show a QR code" (scanned by Telegram on another
+// A Direct mode account's own screen (2.0): Settings > Accounts > OK on the current Direct account, and
+// opened by the chat list while the account isn't logged in. Rows: its name, the login status with
+// Log in / Log out, the connection, the proxy (a list of saved ones to switch between), where media
+// goes, the user's own api_id and api_hash (my.telegram.org; above Log in until logged in, at the end
+// after), and removing the account. Logging in follows TDLib: "Show a QR code" (scanned by Telegram on another
 // phone: nothing to type on the keypad) or the phone number, then the code, the two-step password, and
 // an email where Telegram asks for one. Each step is a dialog that opens by itself when TDLib gets there.
 class DirectSetupActivity : AppCompatActivity() {
@@ -57,7 +58,7 @@ class DirectSetupActivity : AppCompatActivity() {
         }
         val profile = Profiles.current(this)
         settings = DirectSettings(this, profile.id)
-        findViewById<TextView>(R.id.group_title).text = getString(R.string.direct_title, profile.name)
+        findViewById<TextView>(R.id.group_title).text = profile.name
         list = findViewById(R.id.group_list)
         adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
         list.adapter = adapter
@@ -113,15 +114,33 @@ class DirectSetupActivity : AppCompatActivity() {
     private fun redraw() {
         val loggedIn = auth is TdApi.AuthorizationStateReady
         val loggingIn = auth.let { it != null && it !is TdApi.AuthorizationStateReady && it !is TdApi.AuthorizationStateWaitTdlibParameters }
+        val name = Profiles.current(this).name
         val built = mutableListOf(
-            Row(getString(R.string.direct_row_status, statusText())),
-            Row(getString(R.string.direct_row_connection, connectionText())),
+            Row(getString(R.string.account_name_row, name)) {
+                AccountMenu.rename(this) { findViewById<TextView>(R.id.group_title).text = Profiles.current(this).name; redraw() }
+            },
         )
+        // A new account needs its API keys before it can log in, so they come first until then
+        val api = listOf(
+            Row(getString(R.string.direct_row_api_id, settings.apiId?.toString() ?: getString(R.string.not_set))) { if (!loggedIn) askApiId() else locked() },
+            Row(getString(R.string.direct_row_api_hash, getString(if (settings.apiHash.isEmpty()) R.string.not_set else R.string.direct_set))) { if (!loggedIn) askApiHash() else locked() },
+            Row(getString(R.string.direct_row_api_help)) { openMyTelegram() },
+        )
+        // Until logged in, the proxy comes before logging in: where Telegram is blocked, login needs it
+        val proxyRow = Row(when {
+            settings.proxy.kind != DirectSettings.ProxyKind.NONE -> getString(R.string.direct_row_proxy, settings.proxy.describe())
+            loggedIn -> getString(R.string.direct_row_proxy, getString(R.string.direct_proxy_none))
+            else -> getString(R.string.direct_row_proxy_hint)
+        }) { pickProxy() }
+        if (!settings.hasApi) built += api
+        if (!loggedIn) built += proxyRow
+        built += Row(getString(R.string.direct_row_status, statusText()))
         when {
             loggedIn -> built += Row(getString(R.string.direct_log_out)) { confirmLogOut() }
             auth is TdApi.AuthorizationStateWaitPhoneNumber -> built += Row(getString(R.string.direct_log_in)) { wantsLogin = true; askForStep(force = true) }
             loggingIn -> {
                 built += Row(getString(R.string.direct_continue)) { askForStep(force = true) }
+                if (auth is TdApi.AuthorizationStateWaitCode) built += Row(getString(R.string.direct_use_qr_row)) { switchToQr() }
                 // Telegram's next way to send the code (SMS, a call...), when it has one
                 (auth as? TdApi.AuthorizationStateWaitCode)?.codeInfo?.let { info -> resendLabel(info) }?.let { label ->
                     built += Row(label) { resendCode() }
@@ -130,16 +149,16 @@ class DirectSetupActivity : AppCompatActivity() {
             }
             settings.hasApi && auth == null -> built += Row(getString(R.string.direct_connect)) { Tdlib.start(this, settings.profileId) }
         }
-        built += Row(getString(R.string.direct_row_api_id, settings.apiId?.toString() ?: getString(R.string.not_set))) { if (!loggedIn) askApiId() else locked() }
-        built += Row(getString(R.string.direct_row_api_hash, getString(if (settings.apiHash.isEmpty()) R.string.not_set else R.string.direct_set))) { if (!loggedIn) askApiHash() else locked() }
-        built += Row(getString(R.string.direct_row_api_help)) { openMyTelegram() }
-        built += Row(getString(R.string.direct_row_proxy, settings.proxy.describe() ?: getString(R.string.direct_proxy_none))) { askProxy() }
+        built += Row(getString(R.string.direct_row_connection, connectionText()))
+        if (loggedIn) built += proxyRow
         built += Row(getString(R.string.direct_row_media, getString(
             when {
                 !settings.hasSdCard -> R.string.direct_media_phone_no_sd
                 settings.mediaOnSd -> R.string.direct_media_sd
                 else -> R.string.direct_media_phone
             }))) { toggleMedia() }
+        if (settings.hasApi) built += api
+        if (AccountMenu.canRemove(this)) built += Row(getString(R.string.account_remove)) { AccountMenu.confirmRemove(this) }
         // A refusal (wrong code, wrong password, bad proxy...): say so, and ask that step again
         if (mine && Tdlib.errorCount != shownErrors) {
             shownErrors = Tdlib.errorCount
@@ -237,10 +256,21 @@ class DirectSetupActivity : AppCompatActivity() {
             else -> getString(R.string.direct_code_other, info.phoneNumber)
         }
         val numeric = info.type !is TdApi.AuthenticationCodeTypeSmsWord && info.type !is TdApi.AuthenticationCodeTypeSmsPhrase
-        ask(where, "", if (numeric) InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_TEXT,
-            extra = resendLabel(info)?.let { it to ::resendCode }) {
+        // Codes sent to "another device" often never come to apps like this one (2.0, the owner's two
+        // accounts): say so, with the QR code one key away. Another way to send the code stays a row on
+        // the setup screen (resendLabel).
+        val note = if (info.type is TdApi.AuthenticationCodeTypeTelegramMessage) "$where.\n\n" + getString(R.string.direct_code_missing)
+            else "$where."
+        ask(getString(R.string.direct_code_title), "", if (numeric) InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_TEXT,
+            extra = getString(R.string.direct_use_qr) to ::switchToQr, note = note) {
             Tdlib.send(TdApi.CheckAuthenticationCode(it))
         }
+    }
+
+    // From the code step straight to a QR code (TDLib allows it while no request is pending)
+    private fun switchToQr() {
+        dialogFor = null
+        Tdlib.send(TdApi.RequestQrCodeAuthentication(LongArray(0)))
     }
 
     // "✉ Send the code by SMS instead" for Telegram's next way, or null when there is none
@@ -311,17 +341,54 @@ class DirectSetupActivity : AppCompatActivity() {
             .onFailure { Toast.makeText(this, R.string.direct_api_help_no_browser, Toast.LENGTH_LONG).show() }
     }
 
-    private fun askProxy() {
-        val kinds = listOf(getString(R.string.direct_proxy_none), getString(R.string.direct_proxy_mtproto),
-            getString(R.string.direct_proxy_socks5), getString(R.string.direct_proxy_ws))
-        MessageMenu.choose(this, getString(R.string.direct_proxy_title), kinds) { which ->
-            when (which) {
-                0 -> saveProxy(DirectSettings.Proxy(DirectSettings.ProxyKind.NONE))
-                1 -> proxyFields(DirectSettings.ProxyKind.MTPROTO)
-                2 -> proxyFields(DirectSettings.ProxyKind.SOCKS5)
-                else -> wsFields()
+    // The proxies to choose from: none, the built-in one, every saved MTProto/SOCKS5 one (the one in use
+    // marked), then adding one. OK on another one switches to it; on the one in use: its options (the
+    // built-in one's data centers; a saved one's Edit and Remove).
+    private fun pickProxy() {
+        val now = settings.proxy
+        val saved = settings.savedProxies
+        val none = DirectSettings.Proxy(DirectSettings.ProxyKind.NONE)
+        val choices = listOf(none, DirectSettings.Proxy(DirectSettings.ProxyKind.WS, dcIps = now.dcIps.takeIf { now.kind == DirectSettings.ProxyKind.WS }.orEmpty())) + saved
+        fun inUse(p: DirectSettings.Proxy) = if (p.isSaveable) p == now else p.kind == now.kind
+        val labels = choices.map { (if (inUse(it)) "● " else "○ ") + (it.describe() ?: getString(R.string.direct_proxy_none_long)) } +
+            getString(R.string.direct_proxy_add_mtproto) + getString(R.string.direct_proxy_add_socks5)
+        MessageMenu.choose(this, getString(R.string.direct_proxy_title), labels) { which ->
+            val p = choices.getOrNull(which)
+            when {
+                which == choices.size -> proxyFields(DirectSettings.ProxyKind.MTPROTO, null)
+                which == choices.size + 1 -> proxyFields(DirectSettings.ProxyKind.SOCKS5, null)
+                p == null -> Unit
+                !inUse(p) -> if (p.kind == DirectSettings.ProxyKind.WS) confirmWs() else saveProxy(p)
+                p.kind == DirectSettings.ProxyKind.WS -> wsFields()
+                p.isSaveable -> proxyOptions(p)
+                else -> Unit
             }
         }
+    }
+
+    private fun proxyOptions(p: DirectSettings.Proxy) {
+        val items = listOf(getString(R.string.direct_proxy_edit), getString(R.string.direct_proxy_remove))
+        MessageMenu.choose(this, p.describe().orEmpty(), items) { which ->
+            if (which == 0) proxyFields(p.kind, p)
+            else {
+                settings.savedProxies = settings.savedProxies - p
+                // The one in use was removed: no proxy until another is chosen
+                if (settings.proxy == p) saveProxy(DirectSettings.Proxy(DirectSettings.ProxyKind.NONE)) else redraw()
+            }
+        }
+    }
+
+    // Choosing the built-in proxy: what it is (it's experimental and may use relays run by others), then
+    // Use it. A message only, no text field: with a field, the keypad's keyboard kept the focus and OK
+    // couldn't be reached (2.0, found on the Kyocera).
+    private fun confirmWs() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.direct_proxy_ws)
+            .setMessage(R.string.direct_proxy_ws_message)
+            .setPositiveButton(R.string.direct_proxy_use) { _, _ -> saveProxy(DirectSettings.Proxy(DirectSettings.ProxyKind.WS)) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+            .also { Themer.apply(it) }
     }
 
     // The built-in tg-ws-proxy needs nothing; the optional field is which address each Telegram data
@@ -335,8 +402,8 @@ class DirectSetupActivity : AppCompatActivity() {
             setText(old?.dcIps.orEmpty())
         }
         AlertDialog.Builder(this)
-            .setTitle(R.string.direct_proxy_ws)
-            .setMessage(R.string.direct_proxy_ws_message)
+            .setTitle(R.string.direct_proxy_ws_dcs_title)
+            .setMessage(R.string.direct_proxy_ws_dcs_message)
             .setView(dcIps)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val text = dcIps.text.toString().trim()
@@ -354,8 +421,8 @@ class DirectSetupActivity : AppCompatActivity() {
 
     // Server, port, and the secret (MTProto) or user and password (SOCKS5). A whole tg://proxy or
     // t.me/proxy link typed or pasted into the server field fills in everything.
-    private fun proxyFields(kind: DirectSettings.ProxyKind) {
-        val old = settings.proxy.takeIf { it.kind == kind }
+    // old: the saved proxy being edited (replaced by the new values), or null for a new one
+    private fun proxyFields(kind: DirectSettings.ProxyKind, old: DirectSettings.Proxy?) {
         fun field(hint: Int, text: String, type: Int) = EditText(this).apply {
             setHint(hint)
             inputType = type
@@ -383,7 +450,10 @@ class DirectSetupActivity : AppCompatActivity() {
                     user.text.toString().trim(), password.text.toString())
                 val ok = proxy.server.isNotEmpty() && proxy.port in 1..65535 &&
                     (proxy.kind != DirectSettings.ProxyKind.MTPROTO || proxy.secret.isNotEmpty())
-                if (ok) saveProxy(proxy)
+                if (ok) {
+                    settings.savedProxies = settings.savedProxies.map { if (it == old) proxy else it } + proxy
+                    saveProxy(proxy)
+                }
                 else Toast.makeText(this, R.string.direct_proxy_bad, Toast.LENGTH_LONG).show()
             }
             .setNegativeButton(android.R.string.cancel, null)
@@ -410,7 +480,9 @@ class DirectSetupActivity : AppCompatActivity() {
     }
 
     // extra: a third button (label to action), like "Send the code by SMS instead"
-    private fun ask(title: String, initial: String, type: Int, extra: Pair<String, () -> Unit>? = null, onDone: (String) -> Unit) {
+    // note: a longer explanation under the title (a dialog title only has room for a few words)
+    private fun ask(title: String, initial: String, type: Int, extra: Pair<String, () -> Unit>? = null, note: String? = null,
+                    onDone: (String) -> Unit) {
         val input = EditText(this).apply {
             inputType = type
             setText(initial)
@@ -418,6 +490,7 @@ class DirectSetupActivity : AppCompatActivity() {
         }
         replaceDialog(AlertDialog.Builder(this)
             .setTitle(title)
+            .apply { if (note != null) setMessage(note) }
             .setView(input)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val text = input.text.toString().trim()

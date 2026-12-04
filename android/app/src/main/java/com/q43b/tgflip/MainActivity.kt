@@ -296,7 +296,8 @@ class MainActivity : AppCompatActivity() {
                 connection.showNoServer()
                 showStatus(problem)  // after the saved chats, which hide the status line
                 // A hint, not a forced dialog: the user may just have switched modes.
-                // Only the very first launch (no token yet) opens the dialog by itself.
+                // Only the very first launch (no token yet) opens the dialog by itself, after asking
+                // how this app reaches Telegram at all (once).
                 if (token == null) askForSettings()
                 return@launch
             }
@@ -322,7 +323,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // A Direct mode account (dev builds, 2.0 in progress): not logged in yet = its setup screen opens
+    // A Direct mode account (2.0): not logged in yet = its setup screen opens
     // (once per screen); logged in = TDLib on the phone answers instead of a server (TdlibBackend)
     private fun startDirect() {
         lifecycleScope.launch {
@@ -482,7 +483,12 @@ class MainActivity : AppCompatActivity() {
         val current = folder
         val entries = mutableListOf<Pair<String, () -> Unit>>()
         if (current != null || inArchive) entries += getString(R.string.all_chats) to { switchFolder(null) }
-        if (!inArchive) entries += getString(R.string.archive_entry) to { switchFolder(ARCHIVE_ID) }
+        if (!inArchive) entries += getString(R.string.archive_entry) to {
+            // A server older than 2.0 knows no archive: it would list every chat
+            if (api is ApiClient && ServerVersion.tooOld) {
+                Toast.makeText(this, getString(R.string.server_old_feature, ServerVersion.NEEDED), Toast.LENGTH_LONG).show()
+            } else switchFolder(ARCHIVE_ID)
+        }
         for (f in folders.load()) {
             if (f.id != current?.id) entries += folderLabel(f) to { switchFolder(f.id) }
         }
@@ -685,7 +691,10 @@ class MainActivity : AppCompatActivity() {
             if (wasConnected) loadChats(quiet = true)
             wasConnected = true
             // Admin news: a dot on the Settings tab leads the way to them
-            (api as? ApiClient)?.let { AdminMessages.check(this, it, lifecycleScope) { showSettingsDot() } }
+            (api as? ApiClient)?.let {
+                AdminMessages.check(this, it, lifecycleScope) { showSettingsDot() }
+                ServerVersion.check(this, it)  // a server older than 2.0 lacks the newer features
+            }
         }
     }
 
@@ -734,16 +743,41 @@ class MainActivity : AppCompatActivity() {
         askForSettings()
     }
 
+    // The very first start (2.0): the first account is a Server one until told otherwise, so before any
+    // server dialog ask once whether it goes straight to Telegram (Direct mode: its setup screen opens)
+    // or through a server (the server dialog opens). Remembered only once answered; true while the
+    // question is (or was just) shown, so the server dialog waits for it.
+    private var askingKind = false
+
+    private fun askFirstKind(): Boolean {
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_ASKED_KIND, false) || Profiles.list(this).size > 1) return false
+        if (askingKind) return true
+        askingKind = true
+        val kinds = listOf(getString(R.string.account_kind_direct), getString(R.string.account_kind_server))
+        MessageMenu.choose(this, getString(R.string.account_kind_title), kinds) { which ->
+            prefs.edit().putBoolean(KEY_ASKED_KIND, true).apply()
+            askingKind = false
+            if (which == 0) {
+                Profiles.setDirect(this, Profiles.currentId(this), true)
+                start()
+            } else askForSettings()
+        }
+        return true
+    }
+
     // First launch or a connection error. Always closable (Back or Cancel): the status line
     // keeps the hint, and Settings (Right) has the same fields.
     private fun askForSettings() {
         if (Profiles.current(this).direct) return
+        if (askFirstKind()) return
         if (settingsDialog?.isShowing == true) return
         settingsDialog = ServerSettingsDialog.show(this, settings, settings.getMode(), cancelable = true) { start() }
     }
 
     private companion object {
         const val PAGE_SIZE = 20
+        const val KEY_ASKED_KIND = "asked_first_kind"
         const val ARCHIVE_ID = -1L  // folderId of Telegram's archive (app folders have positive ids)
         const val REFRESH_GAP_MS = 1000L
         const val PREVIEW_LENGTH = 32  // about one line of the small preview text

@@ -23,11 +23,11 @@ android {
         targetSdk = 37
         // versionCode must go up with every release, or Android won't install it as an update.
         // versionName matches the git tag, without the "v" (tag v0.1.0-alpha).
-        versionCode = 64
-        versionName = "1.9.1"
+        versionCode = 65
+        versionName = "2.0.0"
         // The era's name, shown after the version (from 0.13.0-beta): Almost Liquid for
-        // 0.13.0-beta to 0.17.0-beta, Melted from 1.0.0; release titles use it too
-        buildConfigField("String", "CODENAME", "\"Melted\"")
+        // 0.13.0-beta to 0.17.0-beta, Melted from 1.0.0, Plasma from 2.0.0; release titles use it too
+        buildConfigField("String", "CODENAME", "\"Plasma\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -58,17 +58,18 @@ android {
             versionNameSuffix = "-dev"
         }
     }
-    // TDLib (2.0 spike, docs/direct-mode-plan.md): built from source in WSL by android/tdlib/build.sh,
-    // copied into android/tdlib/ (git-ignored: a 20 MB library and generated Java). Only dev builds
-    // carry it for now, so releases stay as they are until Direct mode is real.
+    // Direct mode's native libraries (docs/direct-mode-plan.md), built in WSL and git-ignored, so a fresh
+    // clone runs their build scripts first: TDLib (android/tdlib/build.sh: the library and its generated
+    // Java) and the animated stickers (android/stickeranim/build.sh). Every build since 2.0.
     sourceSets {
-        getByName("debug") {
+        getByName("main") {
             jniLibs.directories.add("../tdlib/libs")
-            // Direct mode's animated stickers (android/stickeranim/build.sh; libs/ git-ignored too)
             jniLibs.directories.add("../stickeranim/libs")
             java.directories.add("../tdlib/java")
-            // The voice part of calls: tgcalls + WebRTC, and WebRTC's Java side (android/tgcalls/build.sh;
-            // both git-ignored; docs/calls-plan.md)
+        }
+        // Voice calls, dev builds only (CallFeature.kt): tgcalls + WebRTC, and WebRTC's Java side
+        // (android/tgcalls/build.sh; git-ignored too; docs/calls-plan.md)
+        getByName("debug") {
             jniLibs.directories.add("../tgcalls/libs")
             java.directories.add("../tgcalls/java")
         }
@@ -93,8 +94,8 @@ dependencies {
     implementation(libs.media3.transformer)
     implementation(libs.media3.effect)
     implementation(libs.media3.common)
-    // Direct mode's QR login (dev builds until 2.0, like TDLib)
-    debugImplementation(libs.zxing.core)
+    // Direct mode's QR login
+    implementation(libs.zxing.core)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

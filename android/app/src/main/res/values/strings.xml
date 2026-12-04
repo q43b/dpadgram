@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">TG Flip</string>
-    <string name="group_account_title">Account and connection</string>
+    <string name="group_account_title">Accounts</string>
     <string name="group_look_title">Look</string>
     <string name="group_chats_title">Chats</string>
     <string name="group_stickers_title">Stickers</string>
@@ -39,14 +39,9 @@
     <string name="settings_screen_title">Settings</string>
     <string name="tab_chats">Chats</string>
     <string name="tab_settings">Settings</string>
-    <string name="setting_server">%1$s: %2$s</string>
-    <string name="setting_mode">Connection: %1$s</string>
-    <string name="setting_account">Account: %1$s</string>
     <string name="profile_main">Main</string>
-    <string name="account_title">Account</string>
     <string name="account_add">+ Add an account…</string>
     <string name="account_add_title">Name of the new account</string>
-    <string name="account_rename">✎ Rename this account</string>
     <string name="account_rename_title">New name</string>
     <string name="account_remove">✕ Remove this account</string>
     <string name="account_remove_ask">Remove \"%1$s\" from this phone? Its token, addresses, folders and saved chats go. The account on the server stays.</string>
@@ -96,11 +91,18 @@
     <string name="theme_error_too_big">This theme is too big (over 2 MB).</string>
     <string name="under_the_hood_load_theme">Load a theme from a file</string>
     <string name="conn_direct">Direct</string>
-    <string name="account_direct_mark">" (Direct)"</string>
     <string name="account_kind_title">How does it reach Telegram?</string>
-    <string name="account_kind_server">Through my TG Flip server</string>
-    <string name="account_kind_direct">Directly from this phone (Direct mode, in progress)</string>
-    <string name="setting_direct">Direct mode settings and login…</string>
+    <string name="account_kind_server">Through my TG Flip server on a PC</string>
+    <string name="account_kind_direct">Directly from this phone (no PC needed)</string>
+    <string name="account_kind_direct_short">Direct</string>
+    <string name="account_kind_server_short">Server (%1$s)</string>
+    <string name="account_remove_ask_direct">Remove \"%1$s\" from this phone? It logs out of Telegram here, and its saved chats and media on the phone go. Your Telegram account itself stays.</string>
+    <string name="account_name_row">Name: %1$s</string>
+    <string name="account_server_row">Server: %1$s · token %2$s</string>
+    <string name="account_token_set">set</string>
+    <string name="account_token_missing">missing</string>
+    <string name="account_reach_row">Reach the server over: %1$s</string>
+    <string name="account_reach_title">How does the phone reach the server?</string>
     <string name="direct_needs_dev">This account uses Direct mode, which this build of TG Flip doesn\'t have</string>
     <string name="direct_not_logged_in">Direct mode: not logged in yet (Settings › Network)</string>
     <string name="under_the_hood_tdlib_test">🧪 TDLib test (dev builds)</string>
@@ -739,4 +741,7 @@
         <item quantity="one">Added %1$d picture</item>
         <item quantity="other">Added %1$d pictures</item>
     </plurals>
+    <string name="server_old_title">The server needs an update</string>
+    <string name="server_old_message">This TG Flip server is version %1$s. Search, the archive, muting, drafts, joining and blocking, contacts, and typing and online status need server %2$s or newer, and won\'t work until it is updated (on the PC: Maintenance mode, then Update).</string>
+    <string name="server_old_feature">This needs TG Flip server %1$s or newer</string>
 </resources>

@@ -55,6 +55,10 @@ object Profiles {
     fun rename(context: Context, id: String, name: String) =
         save(context, list(context).map { if (it.id == id) it.copy(name = name) else it })
 
+    // Only on the very first start (MainActivity.askFirstKind), while the account has nothing yet
+    fun setDirect(context: Context, id: String, direct: Boolean) =
+        save(context, list(context).map { if (it.id == id) it.copy(direct = direct) else it })
+
     fun switchTo(context: Context, id: String) {
         prefs(context).edit().putString(KEY_CURRENT, id).apply()
     }

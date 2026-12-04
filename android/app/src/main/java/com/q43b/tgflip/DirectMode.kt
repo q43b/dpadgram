@@ -4,9 +4,8 @@ import android.app.Activity
 import android.content.Context
 
 // Direct mode (2.0, docs/direct-mode-plan.md): an account that talks to Telegram itself through TDLib
-// instead of through our server. Until 2.0 ships, TDLib and all of Direct mode live in dev builds only
-// (app/src/debug), so the main app reaches them through this interface: DirectModes.available is null
-// in release builds, and everything Direct mode adds to the screens hides.
+// instead of through our server. Until 2.0 it lived in dev builds only and the app reached it through
+// this interface; since 2.0 every build has it (DirectModeImpl), and the interface stays as its outline.
 interface DirectMode {
     // The Direct account's own settings screen: api_id/api_hash, proxy, where media goes, log in/out
     fun openSetup(activity: Activity)
@@ -40,9 +39,9 @@ interface DirectMode {
     fun unlistenCalls(listener: () -> Unit)
 }
 
-// Calls are for Direct accounts only (a Server account's PC can't carry the voice)
+// Calls are for Direct accounts only, in dev builds (CallFeature.kt) (a Server account's PC can't carry the voice)
 object Calling {
-    fun available(context: Context) = DirectModes.available != null && Profiles.current(context).direct
+    fun available(context: Context) = CallFeatures.available != null && Profiles.current(context).direct
 
     fun call(activity: Activity, userId: Long) {
         if (available(activity)) DirectModes.available?.call(activity, userId)
@@ -50,9 +49,5 @@ object Calling {
 }
 
 object DirectModes {
-    val available: DirectMode? by lazy {
-        runCatching {
-            Class.forName("com.q43b.tgflip.DirectModeImpl").getField("INSTANCE").get(null) as DirectMode
-        }.getOrNull()
-    }
+    val available: DirectMode? = DirectModeImpl
 }

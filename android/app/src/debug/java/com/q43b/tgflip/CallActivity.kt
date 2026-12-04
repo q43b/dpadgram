@@ -203,7 +203,7 @@ class CallActivity : AppCompatActivity() {
 
     private fun stateText(call: TdApi.Call): String = when (val state = call.state) {
         is TdApi.CallStatePending -> getString(when {
-            !call.isOutgoing -> R.string.call_incoming
+            !call.isOutgoing -> R.string.call_screen_incoming
             state.isReceived -> R.string.call_ringing
             else -> R.string.call_calling
         })
@@ -218,8 +218,8 @@ class CallActivity : AppCompatActivity() {
         }
         is TdApi.CallStateHangingUp -> getString(R.string.call_ending)
         is TdApi.CallStateDiscarded -> getString(when (state.reason) {
-            is TdApi.CallDiscardReasonDeclined -> if (call.isOutgoing) R.string.call_declined else R.string.call_you_declined
-            is TdApi.CallDiscardReasonMissed -> if (call.isOutgoing) R.string.call_no_answer else R.string.call_missed
+            is TdApi.CallDiscardReasonDeclined -> if (call.isOutgoing) R.string.call_screen_declined else R.string.call_you_declined
+            is TdApi.CallDiscardReasonMissed -> if (call.isOutgoing) R.string.call_no_answer else R.string.call_screen_missed
             is TdApi.CallDiscardReasonDisconnected -> R.string.call_disconnected
             else -> R.string.call_ended
         })

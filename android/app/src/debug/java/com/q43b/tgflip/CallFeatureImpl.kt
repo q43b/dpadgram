@@ -4,28 +4,12 @@ import android.app.Activity
 import android.content.Context
 import org.drinkless.tdlib.TdApi
 
-// Direct mode as the main app sees it (DirectMode.kt): found by name, so release builds, which don't
-// have this file, simply have no Direct mode
-object DirectModeImpl : DirectMode {
-    override fun openSetup(activity: Activity) = DirectSetupActivity.start(activity)
-
-    override fun isLoggedIn(context: Context, profileId: String) = DirectSettings(context, profileId).loggedIn
-
-    override fun backend(context: Context): Backend {
-        Tdlib.start(context, Profiles.currentId(context))
-        return TdlibBackend()
-    }
-
-    override val animatesStickers get() = StickerAnimator.available
-
-    override fun forget(context: Context, profileId: String) = Tdlib.forget(context, profileId)
-
-    override fun keepConnected(context: Context, on: Boolean) =
-        if (on) ConnectionService.start(context) else ConnectionService.stop(context)
-
-    override fun setOnline(context: Context, online: Boolean) {
-        if (Profiles.current(context).direct) Tdlib.send(TdApi.SetOption("online", TdApi.OptionValueBoolean(online)))
-    }
+// Calls as the main app sees them (CallFeature.kt): found by name, so release builds, which don't
+// have this file, have no calls
+object CallFeatureImpl : CallFeature {
+    override fun init(context: Context) = Calls.init(context)
+    override fun onUpdate(update: TdApi.Object) = Calls.onUpdate(update)
+    override fun screen(context: Context) = CallActivity.intent(context)
 
     override fun callLine(context: Context): String? {
         val c = Calls.call

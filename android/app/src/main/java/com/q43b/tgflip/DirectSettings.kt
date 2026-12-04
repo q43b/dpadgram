@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import org.drinkless.tdlib.TdApi
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 // One Direct mode account's settings (prefs file "direct_<profile id>"): the user's own api_id and
@@ -34,6 +36,8 @@ class DirectSettings(private val context: Context, val profileId: String) {
             ProxyKind.SOCKS5 -> TdApi.Proxy(server, port, TdApi.ProxyTypeSocks5(user, password))
             ProxyKind.WS -> WsProxy.ensure(dcIps)
         }
+
+        val isSaveable get() = kind == ProxyKind.MTPROTO || kind == ProxyKind.SOCKS5
 
         fun describe() = when (kind) {
             ProxyKind.NONE -> null
@@ -68,6 +72,27 @@ class DirectSettings(private val context: Context, val profileId: String) {
             .putString("proxy_secret", p.secret).putString("proxy_user", p.user).putString("proxy_password", p.password)
             .putString("proxy_dc_ips", p.dcIps)
             .apply()
+
+    // The MTProto and SOCKS5 proxies saved for this account (since 2.0), to switch between them: the
+    // one in use (proxy) is always among them. The built-in proxy and "none" aren't saved: always there.
+    var savedProxies: List<Proxy>
+        get() {
+            val list = runCatching {
+                val json = JSONArray(prefs.getString("proxies", "[]"))
+                List(json.length()) { proxyFromJson(json.getJSONObject(it)) }
+            }.getOrDefault(emptyList())
+            val now = proxy
+            return if (now.isSaveable && now !in list) list + now else list
+        }
+        set(list) = prefs.edit().putString("proxies",
+            JSONArray(list.filter { it.isSaveable }.distinct().map(::proxyToJson)).toString()).apply()
+
+    private fun proxyToJson(p: Proxy) = JSONObject().put("kind", p.kind.name).put("server", p.server).put("port", p.port)
+        .put("secret", p.secret).put("user", p.user).put("password", p.password)
+
+    private fun proxyFromJson(j: JSONObject) = Proxy(
+        runCatching { ProxyKind.valueOf(j.optString("kind")) }.getOrDefault(ProxyKind.MTPROTO),
+        j.optString("server"), j.optInt("port"), j.optString("secret"), j.optString("user"), j.optString("password"))
 
     // Media on the SD card when there is one, unless the user chose phone memory
     var mediaOnSdChosen: Boolean

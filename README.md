@@ -1,6 +1,6 @@
 # Telegram Flip Client
 
-A personal, study-oriented project: use Telegram on an Android 10 flip phone with a d-pad, in a region where Telegram is blocked. A Python server on my own PC talks to Telegram, and a native Android app on the phone talks to that server. Important: vibecoded with Claude!
+A personal, study-oriented project: use Telegram on an Android 10 flip phone with a d-pad, in a region where Telegram is blocked. The app can talk to Telegram itself (Direct mode, through a proxy built into the app), or through a Python server on my own PC (Server mode). Important: vibecoded with Claude!
 
 Built step by step as a way to learn Git/GitHub, async Python, APIs, authentication, WebSockets, Android and Kotlin, and UI design under hardware constraints.
 
@@ -10,28 +10,27 @@ Built step by step as a way to learn Git/GitHub, async Python, APIs, authenticat
 |---|---|
 | ![Chat list](docs/screenshots/app-chat-list.png) | ![A chat](docs/screenshots/app-chat.png) |
 
-Taken on the Kyocera flip phone with the upcoming 2.0 and its default Slate theme. The chats are made up: they come from Mockgram, a server module that plays a pretend Telegram for demo accounts, so no real conversations are shown.
+Taken on the Kyocera flip phone with 2.0 "Plasma" and its default Slate theme. The chats are made up: they come from Mockgram, a server module that plays a pretend Telegram for demo accounts, so no real conversations are shown.
 
 ## Features
 
-What the released app (1.9.1) does:
+What the app (2.0 "Plasma") does:
 
-- **Chats:** the chat list with profile photos, unread counts and a preview of the newest message; folders of your own (with a total unread count, and the option to hide their chats from the main list); forum groups as a topic list; offline reading of the last chats and messages
-- **Messages:** read and send, reply (with a quote of the original), edit, forward, delete (only the options Telegram allows), react, pin and unpin, "Go to original" for replies, ✓✓ when the other person has read your message, "Request reads" in small groups
-- **Media:** photos (full screen with zoom, move and rotate; download the original), videos and round video messages, voice messages (play and record), files (download into the phone's Downloads, send any file), GIFs that play while their message is highlighted, polls and quizzes with voting. Media is sent optimized for a slow connection or as the original, your choice
-- **Stickers:** pictures in the chat, still or moving (moving ones need the server's Animated stickers module), a sticker picker with your recent, favorite and installed packs, local favourites with no limit, your own descriptions for data saver mode; custom emoji as small pictures in text and reactions
-- **Made for a keypad phone:** everything works with the d-pad, OK, Back and the two soft keys; soft key labels appear in the phone's own boxes on Japanese NextFP flip phones like the Kyocera; lists wrap around; "Mark as read" is a deliberate key press, so read receipts are never sent by accident; quick phrases for slow keypad typing
-- **Looks:** themes (installed from a file or from the server), light and dark, a UI size setting
-- **Several accounts:** in the app (switch between saved accounts) and on the server (one server for several people, each with their own token, chats and caches)
+- **Two ways to reach Telegram:** **Direct mode** talks to Telegram itself through TDLib (Telegram's own library), with no PC needed, through an MTProto or SOCKS5 proxy (save several and switch) or a built-in [tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy); on a Russian mobile network that blocks Telegram, the built-in proxy gets through by splitting its TLS hello and reaching Cloudflare through an address range the filter leaves alone. **Server mode** goes through a TG Flip server on a home PC
+- **Chats:** the chat list with profile photos, unread counts and a preview of the newest message ("typing…" and drafts too); Telegram's archive; muting; search across chats and messages, contacts, public groups and channels; folders of your own (with a total unread count, and the option to hide their chats from the main list); forum groups as a topic list; offline reading of the last chats and messages
+- **Messages:** read and send, reply (with a quote of the original), edit, forward, delete (only the options Telegram allows), react, pin and unpin, drafts shared with your other devices, links and @mentions that open in the app, ✓✓ when the other person has read your message, "Request reads" in small groups, online status and "typing…", and **Quiet reading**, which keeps you invisible: nobody sees you online or typing, and chats are only marked read when you press a key
+- **A chat screen in three styles:** a tidy list, bubbles, or an inbox that opens one message at a time; day separators and a pinned message bar
+- **Media:** photos (full screen with zoom, move and rotate; download the original), videos and round video messages, voice messages (play and record), files (open them or save them to the phone or the SD card, send any file), GIFs that play while their message is highlighted, polls and quizzes with voting, shared contacts and places. Media is sent optimized for a slow connection or as the original, your choice
+- **Stickers:** pictures in the chat, still or moving (made on the phone in Direct mode; in Server mode the server's Animated stickers module makes them), a sticker picker with your recent, favorite and installed packs, local favourites with no limit, your own descriptions for data saver mode; custom emoji as small pictures in text and reactions
+- **People and groups:** profiles with bio and status, group info with members, joining public groups and channels and invite links, leaving, blocking
+- **Made for a keypad phone:** everything works with the d-pad, OK, Back and the two soft keys; menus are 3×3 grids shaped like the keypad, so the number keys pick; soft key labels appear in the phone's own boxes on Japanese NextFP flip phones like the Kyocera; lists wrap around; quick phrases for slow keypad typing
+- **Notifications** (Direct mode, off by default): the app stays connected in the background, with no Google services needed
+- **Looks:** six built-in themes (Slate by default, Pixel, Classic, Terminal, Sketchbook, Moe), your own colors for any theme, light and dark, a UI size setting, and Moe mode: your own pictures behind every screen
+- **Several accounts:** in the app (Direct and Server accounts side by side, switch between them) and on the server (one server for several people, each with their own token, chats and caches)
 - **Server:** a packaged Windows server with a Maintenance mode for accounts, updates (it updates itself from GitHub and can roll back) and optional modules (animated stickers, themes to download, a live log, and Mockgram, a made-up Telegram for demos)
-- **Under the hood:** a developer mode in the app with the server's live log, messages from the server, its modules and the phone's saved data
+- **Under the hood:** a developer mode in the app with the connection log, the server's live log, messages from the server, its modules and the phone's saved data
 
-Coming in 2.0 (in the dev builds now):
-
-- **Direct mode:** the app talks to Telegram itself, without the PC, through TDLib (Telegram's own library), with MTProto and SOCKS5 proxies and a built-in [tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy). On a Russian mobile network that blocks Telegram, the built-in proxy gets through by splitting its TLS hello and reaching Cloudflare through an address range the filter leaves alone
-- **A new chat screen:** three styles (a tidy list, bubbles, an inbox), day separators, one header line, a pinned message bar
-- **Menus shaped like the keypad:** 3×3 menus where the number keys pick, and Settings in six numbered groups
-- **Slate,** a calmer default theme, with every theme built in, and your own colors for any theme
+Voice calls (Direct mode) are in the dev build only, offered next to the release: they can't be tested from where I live, since Telegram's voice relays are blocked there.
 
 ## Architecture
 
@@ -40,16 +39,26 @@ flowchart LR
     Phone["Flip phone<br/>Android app (Kotlin)"] -- "HTTP + WebSocket<br/>base URL + token" --> Server["Home PC<br/>FastAPI + Telethon"]
     Server -- "MTProto" --> Proxy["MTProxy<br/>(optional)"]
     Proxy --> TG["Telegram"]
-    Phone -. "Direct mode (2.0)<br/>TDLib + proxy" .-> TG
+    Phone -- "Direct mode<br/>TDLib + proxy" --> TG
 ```
 
-In Server mode the phone and the server only share a **base URL and a token**. How the phone reaches the server is deliberately a separate layer (the app's connection modes), so it can be swapped without touching app logic. Inside the app, every screen talks to a `Backend` interface, so the same screens work with the server or, in Direct mode, with TDLib on the phone.
+Inside the app, every screen talks to a `Backend` interface, so the same screens work with TDLib on the phone (Direct mode) or with the server (Server mode). In Server mode the phone and the server only share a **base URL and a token**; how the phone reaches the server is deliberately a separate layer (home Wi-Fi, a VPN, the internet), so it can be swapped without touching app logic.
 
 ## Getting it running
 
-Both downloads are on the [Releases](https://github.com/q43b/telegram-flip-client/releases) page.
+Everything is on the [Releases](https://github.com/q43b/telegram-flip-client/releases) page. On first start the app asks how it should reach Telegram: **directly** (Direct mode, nothing else needed) or **through a TG Flip server** on your PC. You can add more accounts of either kind later in Settings > Accounts.
 
-### 1. The server (Windows)
+### Direct mode (just the phone)
+
+1. Download `TG-Flip-<version>.apk` to the phone and install it (allow installing from unknown sources if asked). It needs Android 7 or newer.
+2. Get your own API ID and API hash at https://my.telegram.org ("API development tools"), on any device.
+3. In the app, choose "Directly from this phone", then fill in the API ID and hash, pick a proxy if Telegram is blocked for you (the built-in tg-ws-proxy needs nothing to fill in), and log in by scanning a QR code with Telegram on another phone or computer (Settings > Devices > Link Desktop Device), then your two-step password if you have one. Logging in with your phone number works too, but Telegram often holds the login code back from apps like this one; if it doesn't come, the code screen switches to a QR code with one key.
+
+**Want voice calls?** `TG-Flip-dev-<version>.apk` is the dev build: a separate app ("TG Flip (dev)") that installs next to the normal one and also has voice calls. They are untested where it matters (the sound), so treat them as an experiment.
+
+### Server mode (a PC at home)
+
+**The server (Windows):**
 
 1. Get your own API ID and API hash at https://my.telegram.org ("API development tools").
 2. Download `tgflip-server-<version>-win64.zip`, unzip it anywhere and double-click `tgflip-server.exe`.
@@ -58,26 +67,24 @@ Both downloads are on the [Releases](https://github.com/q43b/telegram-flip-clien
 
 Later runs just start. Settings and the logins stay next to the exe (`.env`, `accounts.json`, `tg_session*.session`).
 
-**More people on one server:** double-click `Maintenance mode.bat` (or run `tgflip-server.exe --maintenancemode`). Its menu adds an account (that person's phone number, the code Telegram sends them and their 2FA password, typed in on the PC, so the code never crosses the network), then prints the app token for their phone once. It also removes and renames accounts, switches between a private server (your apps may see the live log) and a shared one (only accounts you make admins may), gives or takes admin rights, and sets how long the server keeps the media it fetched for the apps (forever, some days since last used, or not at all) and the most space it may take, shared equally by the accounts. Its Update item updates the server itself: it finds a newer version on GitHub (pre-releases only if you say so), downloads and checks it, swaps it in and keeps the old one for rolling back; admin accounts' apps show a dot when a newer version is out. Its Modules item installs a module from its zip (and finds newer versions of installed ones) (downloaded from the module's own release; its `.sha256` next to it is checked first), switches modules on or off and removes them. Then it starts the server.
+**More people on one server:** double-click `Maintenance mode.bat` (or run `tgflip-server.exe --maintenancemode`). Its menu adds an account (that person's phone number, the code Telegram sends them and their 2FA password, typed in on the PC, so the code never crosses the network), then prints the app token for their phone once. It also removes and renames accounts, switches between a private server (your apps may see the live log) and a shared one (only accounts you make admins may), gives or takes admin rights, and sets how long the server keeps the media it fetched for the apps and the most space it may take. Its Update item updates the server itself from GitHub (and can roll back); admin accounts' apps show a dot when a newer version is out. Its Modules item installs, updates, switches on or off and removes modules. Then it starts the server.
 
 > **The phone can't connect although the server started?** Windows probably treats your home Wi-Fi as a "Public" network, where it blocks incoming connections. Set it to Private: Settings > Network & internet > Wi-Fi > (your network) > Network profile type > Private.
 
-### 2. The app (Android 7 or newer)
-
-1. Download `TG-Flip-<version>.apk` to the phone and install it (allow installing from unknown sources if asked).
-2. On first start, enter the server: your PC's IP address on the home network (e.g. `192.168.1.20`), port `9436`, and the app token. The phone must be on the same Wi-Fi as the PC (routers often have separate 2.4 GHz and 5 GHz networks: pick the PC's). On newer Android versions, allow "Nearby devices" when asked: that's how Android lets apps reach your home network.
+**The app:** install the APK as above, choose "Through my TG Flip server on a PC", and enter your PC's IP address on the home network (e.g. `192.168.1.20`), port `9436`, and the app token. The phone must be on the same Wi-Fi as the PC (routers often have separate 2.4 GHz and 5 GHz networks: pick the PC's). On newer Android versions, allow "Nearby devices" when asked: that's how Android lets apps reach your home network. The 2.0 app needs server 2.0 for search, the archive, muting, drafts and the other new chat features; with an older server it says so.
 
 ### Keys
 
 | Key | Chat list | Chat | Elsewhere |
 |---|---|---|---|
 | Up / Down | Move through chats | Move through messages | Move through lists (they wrap around) |
-| OK | Open chat (or topic list) | Message menu, or the media's own action on a media line; in the text box: send | Choose |
+| OK | Open chat (or topic list) | Message menu, or the media's own action on a media line; the last row writes a message | Choose |
 | Right | Open Settings | Group info (groups and channels) | |
 | Left | | | Close Settings, a profile, group info or a photo |
-| F1 (left soft key) | | Mark as read | |
-| F2 (right soft key) | Open a forum's General topic | Menu: quick phrases, stickers, send a photo, video or file, record a voice message, pinned messages | |
-| 1–9 | | | In 2.0's 3×3 menus and Settings: pick by number |
+| F1 (left soft key) | Search | Mark as read | |
+| F2 (right soft key) | Options for the highlighted chat: mute, archive, info, mark read, leave or block… | Menu: send a photo, video, file or voice message, stickers, quick phrases, pinned messages, chat info | |
+| 1–9 | | | In 3×3 menus and Settings: pick by number |
+| Call | | Voice call (private chats, Direct mode, dev build) | |
 | Back | | Cancel a reply or edit, otherwise leave | Go back |
 
 ## Building from source
@@ -102,9 +109,9 @@ To build the Windows zip: `pip install -r server\requirements-build.txt`, then `
 
 ### App
 
-Open `android/` in Android Studio. **Run** installs a dev build, a separate app called "TG Flip (dev)", so it sits next to a release install.
+Direct mode needs two native libraries built first, in WSL (Debian): `android/tdlib/build.sh` (TDLib) and then `android/stickeranim/build.sh` (moving stickers). Dev builds also need `android/tgcalls/build.sh` (voice calls: Telegram's tgcalls and WebRTC). Their output is git-ignored.
 
-Dev builds also carry Direct mode, which needs two native libraries built first, in WSL (Debian): `android/tdlib/build.sh` (TDLib) and then `android/stickeranim/build.sh` (moving stickers). Their output is git-ignored. Release builds don't need them.
+Then open `android/` in Android Studio. **Run** installs a dev build, a separate app called "TG Flip (dev)", so it sits next to a release install.
 
 Release builds (`gradlew assembleRelease`) are signed with your own key: create one with `keytool`, then copy `android/keystore.properties.example` to `android/keystore.properties` and fill it in. That file and the key are git-ignored. Without them, release builds come out unsigned.
 
@@ -113,11 +120,12 @@ Release builds (`gradlew assembleRelease`) are signed with your own key: create 
 ```
 android/                   The Android app (Kotlin, Views)
   app/src/main/java/...    Screens (MainActivity, ChatActivity, SettingsActivity, ...), the Backend
-                           interface and ApiClient (Server mode), LiveConnection, LocalCache, themes
-  app/src/debug/java/...   Direct mode (dev builds only): TDLib backend, login, the built-in
-                           tg-ws-proxy (org/flowseal/tgwsproxy, third-party, MIT)
+                           interface with ApiClient (Server mode) and TdlibBackend (Direct mode),
+                           LiveConnection, LocalCache, themes, the built-in tg-ws-proxy
+                           (org/flowseal/tgwsproxy, third-party, MIT)
+  app/src/debug/java/...   Dev builds only: voice calls, the TDLib test screen
   app/src/main/assets/themes/   The built-in themes
-  tdlib/, stickeranim/     Build scripts for Direct mode's native libraries
+  tdlib/, stickeranim/, tgcalls/   Build scripts for the native libraries
 server/
   server.py                Puts the tgflip/ package together (uvicorn server:app)
   tgflip/                  The server: settings, accounts, Telegram connection, message JSON,
@@ -130,7 +138,7 @@ server/
   packaging/               The README and Maintenance mode.bat inside the server zip
   static/                  The earlier web client, still served at http://<PC>:9436/
 modules/                   Server modules' sources: animated, themes_host, logs, mockgram, helloworld
-art/                       The app and server icons (pixel art) and make_icons.py
+art/                       The app and server icons and make_icons.py
 docs/                      Plans, mockups and the screenshots for this README
 PROJECT_BRIEF.md           Goals, decisions, milestones
 ```
@@ -141,7 +149,8 @@ PROJECT_BRIEF.md           Goals, decisions, milestones
 - Secrets live in `.env` and `accounts.json` (the app tokens), not in code. Each request's token picks its account, and each account's cached media sits in its own folder, so one account never reaches another's data. Token comparison uses `secrets.compare_digest`. The WebSocket token is sent as the first message, not in the URL, so it does not end up in logs.
 - Message text is always shown as plain text, never interpreted as HTML.
 - On the local network and inside a VPN the app uses plain HTTP; in the "Public internet" connection mode it always uses HTTPS, so the token and messages never cross the open internet readable. The server itself is meant for a trusted network; don't expose it to the internet without HTTPS in front.
-- Messages saved for offline reading are kept in the app's private storage and excluded from phone backups.
+- Messages saved for offline reading are kept in the app's private storage and excluded from phone backups. So are Direct mode's Telegram database and login.
+- Direct mode uses your own API ID and hash, never shared ones. The built-in proxy only carries Telegram's own encrypted traffic: if it has to go through public relays run by other people, they can't read your messages.
 - Release APKs are signed; the signing key and its passwords never enter the repository.
 
 ## Design decisions worth noting
@@ -154,20 +163,23 @@ PROJECT_BRIEF.md           Goals, decisions, milestones
 
 ## Known limitations and roadmap
 
-- **Server mode works on the home network only.** The home connection is behind carrier-grade NAT, and the remote-access options tried (Tailscale, tunnels, a rented server) are blocked or ruled out where I live. The app's VPN and Public modes are ready for when a route exists. Direct mode (2.0) is the way around this: it needs no PC at all.
-- **Voice messages** play and record on Android 10 and newer (Settings already has a switch for Android 7–9, for a compatible format that comes later). Recording round video messages isn't there.
-- **Moving stickers** need Android 9 or newer, and in Server mode the server's Animated stickers module.
+- **Server mode works on the home network only.** The home connection is behind carrier-grade NAT, and the remote-access options tried (Tailscale, tunnels, a rented server) are blocked or ruled out where I live. Direct mode is the way around this: it needs no PC at all.
+- **Voice calls** are in the dev build only, and their sound has never been heard: Telegram's voice relays are blocked where I live.
+- **Notifications** keep a connection open in the background (there's no Google push), which costs battery; they're off by default and only for Direct accounts.
+- **Voice messages** play and record on Android 10 and newer. Recording round video messages isn't there.
+- **Moving stickers** need Android 9 or newer.
 - The packaged server is Windows-only.
-- Next: releasing 2.0 (Direct mode, the new chat screen, a new app icon), then a redesigned message menu.
+- Next: a redesigned message menu.
 
 ## Credits
 
 - [Telethon](https://github.com/LonamiWebs/Telethon) for the server's Telegram client
-- [TDLib](https://github.com/tdlib/td), Telegram's own library, for Direct mode
+- [TDLib](https://github.com/tdlib/td) (Boost Software License), Telegram's own library, for Direct mode
+- [tgcalls](https://github.com/TelegramMessenger/tgcalls) (LGPL-3.0) and [WebRTC](https://webrtc.org/) for voice calls in the dev build
 - [tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) by Flowseal (MIT): its Kotlin port [tg-ws-proxy-android](https://github.com/ihtfw/tg-ws-proxy-android) by ihtfw is built into Direct mode (with my changes, marked in the code); the desktop version is the MTProxy I use with the server
 - [OkHttp](https://square.github.io/okhttp/) for HTTP and WebSockets, [Media3](https://developer.android.com/media/media3) for optimizing videos, [ZXing](https://github.com/zxing/zxing) for the login QR code
-- [rlottie](https://github.com/Samsung/rlottie), [PyAV](https://github.com/PyAV-Org/PyAV) / [libvpx](https://chromium.googlesource.com/webm/libvpx) and [Pillow](https://python-pillow.org/) / [libwebp](https://chromium.googlesource.com/webm/libwebp) for moving stickers
-- Fonts in the themes, all under the SIL Open Font License: [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans), [PT Mono](https://fonts.google.com/specimen/PT+Mono), [Neucha](https://fonts.google.com/specimen/Neucha), [Comfortaa](https://fonts.google.com/specimen/Comfortaa)
+- [rlottie](https://github.com/Samsung/rlottie), [PyAV](https://github.com/PyAV-Org/PyAV) / [libvpx](https://chromium.googlesource.com/webm/libvpx) and [Pillow](https://python-pillow.org/) / [libwebp](https://chromium.googlesource.com/webm/libwebp) for moving stickers (on the server, and ported to C++ for the phone)
+- Fonts in the themes, all under the SIL Open Font License: [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans), [PT Mono](https://fonts.google.com/specimen/PT+Mono), [Neucha](https://fonts.google.com/specimen/Neucha), [Comfortaa](https://fonts.google.com/specimen/Comfortaa) (Moe)
 - [PyInstaller](https://pyinstaller.org/) for the packaged server
 
 ## License
