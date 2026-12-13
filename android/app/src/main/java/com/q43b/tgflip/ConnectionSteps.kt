@@ -27,7 +27,9 @@ object ConnectionSteps {
             is TdApi.ConnectionStateReady -> null
             else -> null
         }
-        ConnectionLog.add("Telegram: " + (words ?: if (state is TdApi.ConnectionStateReady) "connected" else "stopped"))
+        val line = "Telegram: " + (words ?: if (state is TdApi.ConnectionStateReady) "connected" else "stopped")
+        Log.i(TAG, line)  // timing a connection from adb
+        ConnectionLog.add(line)
         step = words
         if (state is TdApi.ConnectionStateReady) proxyDetail = null
         update()

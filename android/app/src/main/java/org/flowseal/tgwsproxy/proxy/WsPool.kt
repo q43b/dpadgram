@@ -129,6 +129,7 @@ class WsPool(private val ctx: ProxyContext) {
             }
             synchronized(lock) {
                 if (connected > 0) {
+                    RouteMemory.noteWs(true)  // Dpadgram: a failure remembered before is over
                     refillFailures.remove(key)
                     refillAfter.remove(key)
                 } else if (refilling[key] == gen) {

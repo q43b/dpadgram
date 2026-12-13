@@ -15,7 +15,9 @@ class Balancer {
         domains = list.toList()
         dcToDomain.clear()
         if (domains.isEmpty()) return
-        for (dc in MtConst.CF_DCS) dcToDomain[dc] = domains.random()
+        // Dpadgram: the domain that worked last time on this network (RouteMemory), else one at random
+        val remembered = RouteMemory.cfDomain()?.takeIf { it in domains }
+        for (dc in MtConst.CF_DCS) dcToDomain[dc] = remembered ?: domains.random()
     }
 
     /** True when the DC switched to [domain]. */
@@ -32,7 +34,9 @@ class Balancer {
         val current = dcToDomain[dc]
         val out = ArrayList<String>()
         if (current != null) out.add(current)
-        for (d in domains.shuffled()) if (d != current) out.add(d)
+        // Dpadgram: then the one remembered for this network
+        RouteMemory.cfDomain()?.let { if (it != current && it in domains) out.add(it) }
+        for (d in domains.shuffled()) if (d !in out) out.add(d)
         return out
     }
 }

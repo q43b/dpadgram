@@ -80,9 +80,15 @@ object CfAddress {
             } catch (_: Exception) {
             }
         }
-        // The last chosen address first while it hasn't failed; known failures last
+        // The one that passed last time on this network (RouteMemory) is tried even when DNS no
+        // longer gives it; then the last chosen address while it hasn't failed; known failures last
+        val remembered = RouteMemory.cfAddress()
+        if (remembered != null && candidates.none { it.hostAddress == remembered }) {
+            runCatching { InetAddress.getByName(remembered) }.getOrNull()?.let { candidates.add(it) }
+        }
         val ordered = candidates.sortedBy { a ->
             when {
+                a.hostAddress == remembered && a.hostAddress !in bad -> -1
                 a.hostAddress == chosen?.hostAddress && a.hostAddress !in bad -> 0
                 a.hostAddress in bad -> 2
                 else -> 1
@@ -97,6 +103,7 @@ object CfAddress {
                     ProxyLog.i("CF relays via ${address.hostAddress} (checked: ${CHECK_BYTES / 1024} KB in $took ms)")
                 }
                 bad.remove(address.hostAddress)
+                address.hostAddress?.let(RouteMemory::noteCfAddress)  // Dpadgram
                 chosen = address
                 checkedAt = System.currentTimeMillis()
                 return

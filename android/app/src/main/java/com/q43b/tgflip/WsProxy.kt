@@ -1,11 +1,16 @@
 package com.q43b.tgflip
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.telephony.TelephonyManager
 import android.util.Log
 import org.drinkless.tdlib.TdApi
 import org.flowseal.tgwsproxy.proxy.CfAddress
 import org.flowseal.tgwsproxy.proxy.ProxyLog
 import org.flowseal.tgwsproxy.proxy.ProxyServer
 import org.flowseal.tgwsproxy.proxy.ProxySettings
+import org.flowseal.tgwsproxy.proxy.RouteMemory
 import java.io.IOException
 
 // The built-in tg-ws-proxy (docs/direct-mode-plan.md, Proxies): for a Direct account whose proxy is
@@ -18,6 +23,33 @@ object WsProxy {
 
     private var server: ProxyServer? = null
     private var runningFor: String? = null  // the DC:IP list it was started with
+
+    // Where the proxy remembers what worked on each network (RouteMemory): the app's preferences, keyed by
+    // the network: mobile data by its operator (MCC+MNC), Wi-Fi by its router's address
+    fun init(context: Context) {
+        if (RouteMemory.store != null) return
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences("ws_routes", Context.MODE_PRIVATE)
+        RouteMemory.store = object : RouteMemory.Store {
+            override fun read(key: String) = prefs.getString(key, null)
+            override fun write(key: String, value: String) = prefs.edit().putString(key, value).apply()
+        }
+        val connectivity = app.getSystemService(ConnectivityManager::class.java)
+        val telephony = app.getSystemService(TelephonyManager::class.java)
+        RouteMemory.networkKey = {
+            val net = connectivity.activeNetwork
+            val caps = net?.let { connectivity.getNetworkCapabilities(it) }
+            when {
+                caps == null -> "none"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
+                    "mobile:" + (telephony?.networkOperator?.ifEmpty { null } ?: "?")
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi:" + (
+                    connectivity.getLinkProperties(net)?.routes
+                        ?.firstOrNull { it.isDefaultRoute && it.gateway != null }?.gateway?.hostAddress ?: "?")
+                else -> "other"
+            }
+        }
+    }
 
     // The DC:IP list as written in the settings ("2:149.154.167.220, 4:149.154.167.220"); empty = the default
     fun dcList(text: String): List<String> =

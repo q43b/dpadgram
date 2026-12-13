@@ -140,6 +140,7 @@ class Bridge(
         }
         val socket = ws ?: return false
         ProxyLog.d { "[${client.label}] WS CONNECT DC$dc$mediaTag route=cf setup_ms=${now() - started}" }
+        if (chosen != null) RouteMemory.noteCfDomain(chosen)  // Dpadgram
         if (chosen != null && ctx.balancer.updateDomainForDc(dc, chosen)) {
             ProxyLog.i("[${client.label}] Switched active CF domain")
         }

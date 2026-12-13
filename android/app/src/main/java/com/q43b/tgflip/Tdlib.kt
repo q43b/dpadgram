@@ -66,6 +66,7 @@ object Tdlib {
         stop()
         val app = context.applicationContext
         appContext = app
+        WsProxy.init(app)
         CallFeatures.available?.init(app)
         val begin = {
             val s = DirectSettings(app, id)

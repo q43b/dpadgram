@@ -225,7 +225,11 @@ class ProxyServer(val settings: ProxySettings) {
             val client = ClientConn(cIn, cOut, label, crypto) { sock.close() }
             val mediaTag = if (isMedia) " media" else ""
 
-            val ws = wsPool.get(dc, isMedia, isTestDc) ?: wsPool.connectNow(dc, isMedia, isTestDc)  // Dpadgram: see connectNow
+            // Dpadgram: see connectNow; skipped where the direct WebSocket failed last time (RouteMemory),
+            // which cost every new connection ~15 s before the fallbacks on MTS mobile data
+            val ws = wsPool.get(dc, isMedia, isTestDc)
+                ?: if (RouteMemory.wsFailedHere()) null
+                else wsPool.connectNow(dc, isMedia, isTestDc).also { RouteMemory.noteWs(it != null) }
             if (ws == null) {
                 ProxyLog.i("[$label] DC$dc$mediaTag WS pool unavailable -> fallback")
                 val ok = bridge.doFallback(
